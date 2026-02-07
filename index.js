@@ -1,14 +1,11 @@
 const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, REST, Routes, ApplicationCommandOptionType, StringSelectMenuBuilder } = require('discord.js');
 const express = require('express');
 
-// --- שרת עבור Render (לא למחוק) ---
 const app = express();
 app.get('/', (req, res) => res.send('Techmix is Online!'));
 app.listen(process.env.PORT || 3000);
 
-const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages]
-});
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 
 const commands = [
     { name: 'setup-tickets', description: 'שליחת הודעת פתיחת טיקטים' },
@@ -36,33 +33,12 @@ client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
         await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
-        console.log('Techmix Advanced Ticket System is ready!');
-    } catch (error) {
-        console.error('Error refreshing commands:', error);
-    }
+        console.log('Techmix System is ready!');
+    } catch (error) { console.error(error); }
 });
 
 client.on('interactionCreate', async (interaction) => {
-    // --- מערכת פידבק ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
-        const stars = interaction.options.getString('stars');
-        const comment = interaction.options.getString('comment');
-        
-        const feedbackEmbed = new EmbedBuilder()
-            .setColor(0x5865F2)
-            .setTitle('Techmix | Feedback')
-            .setThumbnail(interaction.user.displayAvatarURL())
-            .addFields(
-                { name: 'User:', value: `<@${interaction.user.id}>`, inline: true },
-                { name: 'Rating:', value: stars, inline: true },
-                { name: 'Feedback:', value: comment }
-            )
-            .setFooter({ text: `Techmix System • ${new Date().toLocaleTimeString('he-IL')}` });
-
-        await interaction.reply({ content: 'תודה על הפידבק!', embeds: [feedbackEmbed] });
-    }
-
-    // --- מערכת טיקטים (השלב הראשון - פתיחה) ---
+    // פקודת setup-tickets: הודעה ראשונית עם כפתור
     if (interaction.isChatInputCommand() && interaction.commandName === 'setup-tickets') {
         const ticketEmbed = new EmbedBuilder()
             .setColor(0x2f3136)
@@ -73,11 +49,10 @@ client.on('interactionCreate', async (interaction) => {
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId('start_ticket').setLabel('Create ticket').setEmoji('📩').setStyle(ButtonStyle.Secondary)
         );
-
         await interaction.reply({ embeds: [ticketEmbed], components: [row] });
     }
 
-    // --- פתיחת תפריט הסיבות ---
+    // כשלוחצים על הכפתור: פתיחת תפריט הבחירה
     if (interaction.isButton() && interaction.customId === 'start_ticket') {
         const selectMenuRow = new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder()
@@ -86,4 +61,57 @@ client.on('interactionCreate', async (interaction) => {
                 .addOptions([
                     { label: 'תמיכה', description: 'זקוק לעזרה טכנית', value: 'support', emoji: '🛠️' },
                     { label: 'קנייה', description: 'מעוניין לרכוש מוצר', value: 'buy', emoji: '💰' },
-                    { label: '
+                    { label: 'שאלה', description: 'יש לי שאלה כללית', value: 'question', emoji: '❓' }
+                ])
+        );
+        await interaction.reply({ content: 'נא לבחור את סיבת הפנייה:', components: [selectMenuRow], ephemeral: true });
+    }
+
+    // יצירת ערוץ הטיקט אחרי בחירה בתפריט
+    if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_reason') {
+        const reasonLabels = { support: 'תמיכה', buy: 'קנייה', question: 'שאלה' };
+        const selectedLabel = reasonLabels[interaction.values[0]];
+
+        try {
+            const channel = await interaction.guild.channels.create({
+                name: `${interaction.values[0]}-${interaction.user.username}`,
+                type: ChannelType.GuildText,
+                permissionOverwrites: [
+                    { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+                ],
+            });
+
+            const welcomeEmbed = new EmbedBuilder()
+                .setColor(0x5865F2)
+                .setTitle(`פנייה בנושא: ${selectedLabel}`)
+                .setDescription('נא לפרט את סיבת הפנייה ונחזור אליך בהקדם.');
+
+            const closeBtn = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור טיקט').setStyle(ButtonStyle.Danger).setEmoji('🔒')
+            );
+
+            await channel.send({ content: `<@${interaction.user.id}>`, embeds: [welcomeEmbed], components: [closeBtn] });
+            await interaction.update({ content: `הטיקט שלך נפתח כאן: <#${channel.id}>`, components: [], ephemeral: true });
+        } catch (e) { console.error(e); }
+    }
+
+    // פקודת הפידבק המעוצב
+    if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
+        const stars = interaction.options.getString('stars');
+        const comment = interaction.options.getString('comment');
+        const feedbackEmbed = new EmbedBuilder()
+            .setColor(0x5865F2).setTitle('Techmix | Feedback').setThumbnail(interaction.user.displayAvatarURL())
+            .addFields({ name: 'User:', value: `<@${interaction.user.id}>`, inline: true }, { name: 'Rating:', value: stars, inline: true }, { name: 'Feedback:', value: comment })
+            .setFooter({ text: `Techmix System • ${new Date().toLocaleTimeString('he-IL')}` });
+        await interaction.reply({ content: 'תודה!', embeds: [feedbackEmbed] });
+    }
+
+    // סגירת הטיקט
+    if (interaction.isButton() && interaction.customId === 'close_ticket') {
+        await interaction.reply('הערוץ ייסגר בעוד 5 שניות...');
+        setTimeout(() => interaction.channel.delete().catch(() => {}), 5000);
+    }
+});
+
+client.login(process.env.TOKEN);
