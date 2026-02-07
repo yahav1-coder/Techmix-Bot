@@ -1,138 +1,76 @@
+const { Client, GatewayIntentBits, REST, Routes, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const express = require('express');
-const app = express();
-app.get('/', (req, res) => res.send('Bot is alive!'));
-app.listen(3000, () => console.log('Port 3000 is ready!'));
-require('dotenv').config();
-const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, REST, Routes, ApplicationCommandOptionType, StringSelectMenuBuilder } = require('discord.js');
 
-const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages]
-});
+// תיקון עבור Render - יצירת שרת אינטרנט בסיסי
+const app = express();
+app.get('/', (req, res) => res.send('Techmix Bot is Alive!'));
+app.listen(3000, () => console.log('Listening on port 3000 for Render support.'));
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
 
 const commands = [
-    {
-        name: 'setup-tickets',
-        description: 'שליחת הודעת פתיחת טיקטים'
-    },
-    {
-        name: 'feedback',
-        description: 'שלח משוב אישי',
-        options: [
-            {
-                name: 'stars',
-                description: 'כמות כוכבים',
-                type: ApplicationCommandOptionType.String,
-                required: true,
-                choices: [
-                    { name: '⭐⭐⭐⭐⭐ (5/5)', value: '⭐⭐⭐⭐⭐ (5/5)' },
-                    { name: '⭐⭐⭐⭐ (4/5)', value: '⭐⭐⭐⭐ (4/5)' },
-                    { name: '⭐⭐⭐ (3/5)', value: '⭐⭐⭐ (3/5)' },
-                ],
-            },
-            {
-                name: 'comment',
-                description: 'רשום את המשוב שלך',
-                type: ApplicationCommandOptionType.String,
-                required: true,
-            },
-        ],
-    }
+  { name: 'keyboard', description: 'מציג מידע מעוצב על מקלדת AULA F75' },
+  { name: 'setup-tickets', description: 'מגדיר את מערכת הטיקטים' },
+  { name: 'feedback', description: 'שליחת משוב על הבוט' }
 ];
 
-client.once('ready', async () => {
-    const rest = new REST({ version: '10' }).setToken(client.token);
-    try {
-        await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
-        console.log('Techmix Multi-Bot is online and ready!');
-    } catch (e) { console.error(e); }
+const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+
+(async () => {
+  try {
+    console.log('Started refreshing application (/) commands.');
+    // החלף את 1469714080552976520 ב-ID שלך
+    await rest.put(Routes.applicationCommands('YOUR_CLIENT_ID'), { body: commands });
+    console.log('Successfully reloaded application (/) commands.');
+  } catch (error) {
+    console.error(error);
+  }
+})();
+
+client.on('ready', () => {
+  console.log(`Techmix Multi-Bot is online and ready!`);
 });
 
-client.on('interactionCreate', async (interaction) => {
-    // פקודת Feedback
-    if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
-        const stars = interaction.options.getString('stars');
-        const comment = interaction.options.getString('comment');
+client.on('interactionCreate', async interaction => {
+  // 1. פקודת מקלדת
+  if (interaction.commandName === 'keyboard') {
+    const embed = new EmbedBuilder()
+      .setColor(0x0099FF)
+      .setTitle('⬇️ AULA F75 – תכונות עיקריות ⬇️')
+      .setDescription(`🎶 **סאונד מטורף ואיכות תחושה מדהימה**\n🌈 **תאורת RGB צבעונית**\n🎯 **75% קומפקטית**\n🛠️ **Hot-Swappable**\n🔋 **חיבור תלת-מצבי**\n💪 **איכות בנייה מרשימה** 👍`)
+      .setImage('https://m.media-amazon.com/images/I/61lYt79vSXL._AC_SL1500_.jpg');
+    return interaction.reply({ embeds: [embed] });
+  }
 
-        const feedbackEmbed = new EmbedBuilder()
-            .setColor(0x000000)
-            .setTitle('Techmix | Feedback')
-            .setThumbnail(interaction.user.displayAvatarURL())
-            .addFields(
-                { name: 'User:', value: `<@${interaction.user.id}>` },
-                { name: 'Rating:', value: stars },
-                { name: 'Feedback:', value: comment }
-            )
-            .setFooter({ text: `Developer: Techmix` })
-            .setTimestamp();
+  // 2. פקודת פידבק
+  if (interaction.commandName === 'feedback') {
+    const modal = new ModalBuilder().setCustomId('feedback_modal').setTitle('שלח פידבק ל-Techmix');
+    const input = new TextInputBuilder().setCustomId('feedback_text').setLabel('מה דעתך על הבוט?').setStyle(TextInputStyle.Paragraph).setRequired(true);
+    modal.addComponents(new ActionRowBuilder().addComponents(input));
+    await interaction.showModal(modal);
+  }
 
-        await interaction.reply({ embeds: [feedbackEmbed] });
-    }
+  if (interaction.isModalSubmit() && interaction.customId === 'feedback_modal') {
+    const userFeedback = interaction.fields.getTextInputValue('feedback_text');
+    await interaction.reply({ content: `תודה! הפידבק נשלח: ${userFeedback}`, ephemeral: true });
+  }
 
-    // פקודת Setup Tickets
-    if (interaction.isChatInputCommand() && interaction.commandName === 'setup-tickets') {
-        const ticketEmbed = new EmbedBuilder()
-            .setColor(0x2f3136)
-            .setTitle('טיקט')
-            .setDescription('👇 לפתיחת טיקט לחץ על')
-            .setFooter({ text: 'Techmix System' });
+  // 3. מערכת טיקטים
+  if (interaction.commandName === 'setup-tickets') {
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('open_ticket').setLabel('פתח פנייה לצוות 🎫').setStyle(ButtonStyle.Primary)
+    );
+    await interaction.reply({ content: 'זקוק לעזרה? לחץ למטה:', components: [row] });
+  }
 
-        const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('start_ticket').setLabel('Create ticket').setEmoji('📩').setStyle(ButtonStyle.Secondary)
-        );
-
-        await interaction.reply({ embeds: [ticketEmbed], components: [row] });
-    }
-
-    // כפתור פתיחת טיקט - מציג תפריט
-    if (interaction.isButton() && interaction.customId === 'start_ticket') {
-        const selectMenuRow = new ActionRowBuilder().addComponents(
-            new StringSelectMenuBuilder()
-                .setCustomId('ticket_reason')
-                .setPlaceholder('תבחר סיבה לטיקט שלך')
-                .addOptions([
-                    { label: 'תמיכה', description: 'זקוק לעזרה טכנית', value: 'תמיכה' },
-                    { label: 'קנייה', description: 'מעוניין לרכוש מוצר', value: 'קנייה' },
-                    { label: 'שאלה', description: 'יש לי שאלה כללית', value: 'שאלה' },
-                ])
-        );
-        await interaction.reply({ content: 'נא לבחור את סיבת הפנייה:', components: [selectMenuRow], ephemeral: true });
-    }
-
-    // יצירת הערוץ עם תיוג המשתמש ועברית
-    if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_reason') {
-        const selectedLabel = interaction.values[0];
-
-        const channel = await interaction.guild.channels.create({
-            name: `${selectedLabel}-${interaction.user.username}`,
-            type: ChannelType.GuildText,
-            permissionOverwrites: [
-                { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
-            ],
-        });
-
-        const welcomeEmbed = new EmbedBuilder()
-            .setColor(0x5865F2)
-            .setTitle(`פנייה בנושא: ${selectedLabel}`)
-            .setDescription(`שלום <@${interaction.user.id}>, נא לפרט את סיבת הפנייה והצוות יחזור אליך בהקדם.`)
-            .addFields({ name: 'פותח הטיקט:', value: `<@${interaction.user.id}>` });
-
-        const closeBtn = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור טיקט').setStyle(ButtonStyle.Danger)
-        );
-
-        // שליחת ההודעה עם תיוג המשתמש כדי שיקבל התראה
-        await channel.send({ content: `תיוג: <@${interaction.user.id}>`, embeds: [welcomeEmbed], components: [closeBtn] });
-        
-        await interaction.update({ content: `הטיקט שלך נפתח בנושא ${selectedLabel}: <#${channel.id}>`, components: [], ephemeral: true });
-    }
-
-    // סגירת טיקט
-    if (interaction.isButton() && interaction.customId === 'close_ticket') {
-        await interaction.reply('הערוץ ייסגר בעוד 5 שניות...');
-        setTimeout(() => interaction.channel.delete(), 5000);
-    }
+  if (interaction.isButton() && interaction.customId === 'open_ticket') {
+    const thread = await interaction.channel.threads.create({
+      name: `טיקט-${interaction.user.username}`,
+      autoArchiveDuration: 60,
+    });
+    await thread.members.add(interaction.user.id);
+    await interaction.reply({ content: `פתחתי לך טיקט כאן: ${thread}`, ephemeral: true });
+  }
 });
-
 
 client.login(process.env.TOKEN);
