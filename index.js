@@ -39,8 +39,8 @@ const commands = [
 client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
-        // !!! כאן שים את ה-ID של הבוט שלך (1469714080552976520) !!!
-        await rest.put(Routes.applicationCommands('כאן_שים_את_ה-ID_שלך'), { body: commands });
+        // שים כאן את ה-ID של הבוט שלך בתוך הגרשיים
+        await rest.put(Routes.applicationCommands('1469714080552976520'), { body: commands });
         console.log('Techmix System is ready and Live!');
     } catch (error) { console.error(error); }
 });
@@ -76,7 +76,6 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_reason') {
         const reasonLabels = { support: 'תמיכה', buy: 'קנייה', question: 'שאלה' };
         const selectedLabel = reasonLabels[interaction.values[0]];
-
         if (!interaction.guild) return;
 
         try {
@@ -85,7 +84,7 @@ client.on('interactionCreate', async (interaction) => {
                 type: ChannelType.GuildText,
                 permissionOverwrites: [
                     { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
                 ],
             });
 
@@ -100,10 +99,7 @@ client.on('interactionCreate', async (interaction) => {
 
             await channel.send({ content: `<@${interaction.user.id}>`, embeds: [welcomeEmbed], components: [closeBtn] });
             await interaction.update({ content: `הטיקט שלך נפתח כאן: <#${channel.id}>`, components: [], ephemeral: true });
-        } catch (e) {
-            console.error(e);
-            await interaction.followUp({ content: 'שגיאה: וודא שלבוט יש תפקיד Administrator בשרת!', ephemeral: true });
-        }
+        } catch (e) { console.error(e); }
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
