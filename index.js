@@ -14,6 +14,9 @@ const client = new Client({
     ] 
 });
 
+// קישור ללוגו של Techmix שהעלית
+const TECHMIX_LOGO = 'https://i.ibb.co/4f4c17fdcb8e46cc004a7fbe0bf12136/4f4c17fdcb8e46cc004a7fbe0bf12136.webp';
+
 const commands = [
     { name: 'setup-tickets', description: 'שליחת הודעת פתיחת טיקטים' },
     {
@@ -39,25 +42,25 @@ const commands = [
 client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
-        await rest.put(Routes.applicationCommands('1469714080552976520'), { body: commands });
+        await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
         console.log('Techmix System is ready and Live!');
     } catch (error) { console.error(error); }
 });
 
 client.on('interactionCreate', async (interaction) => {
-    // פקודת Setup עם עיצוב סגול ומרשים
+    // פקודת Setup - הוחלפה התמונה של ה"קקי" בלוגו Techmix
     if (interaction.isChatInputCommand() && interaction.commandName === 'setup-tickets') {
         const ticketEmbed = new EmbedBuilder()
             .setTitle('🔮 מרכז התמיכה של Techmix')
             .setDescription('זקוקים לעזרה או מעוניינים ברכישה? אתם במקום הנכון!\n\nלחצו על הכפתור למטה כדי לפתוח פנייה אישית מול צוות הניהול.')
-            .setColor('#5865F2') // סגול דיסקורד קלאסי
+            .setColor('#4b0082') // צבע סגול תואם ללוגו
             .addFields(
                 { name: '⭐ שירות מהיר', value: 'מענה אנושי תוך זמן קצר', inline: true },
                 { name: '🔒 ביטחון', value: 'טיקט פרטי ומאובטח', inline: true }
             )
-            .setThumbnail(client.user.displayAvatarURL())
-            .setImage('https://i.imgur.com/your-banner-here.png') // אם יש לך באנר, אפשר לשים פה לינק
-            .setFooter({ text: 'Techmix System • חווית שירות ברמה אחרת', iconURL: client.user.displayAvatarURL() });
+            .setThumbnail(TECHMIX_LOGO) // לוגו קטן בצד
+            .setImage(TECHMIX_LOGO)    // לוגו גדול במרכז במקום האימוג'י
+            .setFooter({ text: 'Techmix System • חווית שירות ברמה אחרת', iconURL: TECHMIX_LOGO });
 
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
@@ -69,7 +72,7 @@ client.on('interactionCreate', async (interaction) => {
         await interaction.reply({ embeds: [ticketEmbed], components: [row] });
     }
 
-    // תפריט בחירת סיבה - נשאר פונקציונלי כפי שביקשת
+    // תפריט בחירת סיבה
     if (interaction.isButton() && interaction.customId === 'start_ticket') {
         const selectMenuRow = new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder()
@@ -84,7 +87,7 @@ client.on('interactionCreate', async (interaction) => {
         await interaction.reply({ content: 'נא לבחור את סיבת הפנייה כדי שנוכל לעזור לכם בצורה הטובה ביותר:', components: [selectMenuRow], ephemeral: true });
     }
 
-    // יצירת הערוץ עם עיצוב סגול תואם
+    // יצירת הערוץ
     if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_reason') {
         const reasonLabels = { support: 'תמיכה', buy: 'קנייה', question: 'שאלה' };
         const selectedLabel = reasonLabels[interaction.values[0]];
@@ -101,28 +104,35 @@ client.on('interactionCreate', async (interaction) => {
             });
 
             const welcomeEmbed = new EmbedBuilder()
-                .setColor('#5865F2')
+                .setColor('#4b0082')
                 .setTitle(`🔮 פנייה בנושא: ${selectedLabel}`)
                 .setDescription(`שלום ${interaction.user},\nתודה שפנית אלינו. נא לפרט את פנייתך כאן בערוץ וצוות Techmix יתפנה אליך בהקדם!`)
+                .setThumbnail(TECHMIX_LOGO)
                 .setTimestamp();
 
             const closeBtn = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור פנייה').setStyle(ButtonStyle.Danger).setEmoji('🔒')
             );
 
-            await channel.send({ content: `<@${interaction.user.id}> | <@&כתוב_כאן_ID_של_רול_ניהול_אם_תרצה>`, embeds: [welcomeEmbed], components: [closeBtn] });
+            await channel.send({ content: `<@${interaction.user.id}> | צוות התמיכה יתפנה אליך בהקדם.`, embeds: [welcomeEmbed], components: [closeBtn] });
             await interaction.update({ content: `הטיקט שלך נוצר בהצלחה! לחץ כאן: <#${channel.id}>`, components: [], ephemeral: true });
         } catch (e) { console.error(e); }
     }
 
-    // פקודת פידבק עם צבע סגול תואם
+    // פקודת פידבק
     if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
         const stars = interaction.options.getString('stars');
         const comment = interaction.options.getString('comment');
         const feedbackEmbed = new EmbedBuilder()
-            .setColor('#5865F2').setTitle('Techmix | Feedback Received').setThumbnail(interaction.user.displayAvatarURL())
-            .addFields({ name: 'User:', value: `<@${interaction.user.id}>`, inline: true }, { name: 'Rating:', value: stars, inline: true }, { name: 'Feedback:', value: comment })
-            .setFooter({ text: `Techmix System • ${new Date().toLocaleTimeString('he-IL')}` });
+            .setColor('#4b0082')
+            .setTitle('Techmix | Feedback Received')
+            .setThumbnail(interaction.user.displayAvatarURL())
+            .addFields(
+                { name: 'User:', value: `<@${interaction.user.id}>`, inline: true }, 
+                { name: 'Rating:', value: stars, inline: true }, 
+                { name: 'Feedback:', value: comment }
+            )
+            .setFooter({ text: `Techmix System`, iconURL: TECHMIX_LOGO });
         await interaction.reply({ content: 'תודה רבה על המשוב שלך!', embeds: [feedbackEmbed] });
     }
 
