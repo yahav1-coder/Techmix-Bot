@@ -9,7 +9,8 @@ const client = new Client({
     intents: [
         GatewayIntentBits.Guilds, 
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.GuildMembers // הוספתי את זה כדי למנוע את השגיאה
+        GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.MessageContent
     ] 
 });
 
@@ -38,8 +39,8 @@ const commands = [
 client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
-        // שים כאן את ה-ID של הבוט שלך (בין הגרשיים)
-        await rest.put(Routes.applicationCommands('1469714080552976520'), { body: commands });
+        // !!! כאן שים את ה-ID של הבוט שלך (1469714080552976520) !!!
+        await rest.put(Routes.applicationCommands('כאן_שים_את_ה-ID_שלך'), { body: commands });
         console.log('Techmix System is ready and Live!');
     } catch (error) { console.error(error); }
 });
@@ -76,10 +77,7 @@ client.on('interactionCreate', async (interaction) => {
         const reasonLabels = { support: 'תמיכה', buy: 'קנייה', question: 'שאלה' };
         const selectedLabel = reasonLabels[interaction.values[0]];
 
-        // תיקון השגיאה מהלוג: בדיקה שהשרת נגיש לבוט
-        if (!interaction.guild) {
-            return await interaction.reply({ content: 'שגיאה: הבוט לא מצליח לגשת לשרת.', ephemeral: true });
-        }
+        if (!interaction.guild) return;
 
         try {
             const channel = await interaction.guild.channels.create({
@@ -87,7 +85,7 @@ client.on('interactionCreate', async (interaction) => {
                 type: ChannelType.GuildText,
                 permissionOverwrites: [
                     { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
                 ],
             });
 
@@ -104,7 +102,7 @@ client.on('interactionCreate', async (interaction) => {
             await interaction.update({ content: `הטיקט שלך נפתח כאן: <#${channel.id}>`, components: [], ephemeral: true });
         } catch (e) {
             console.error(e);
-            await interaction.reply({ content: 'חסרות לבוט הרשאות לניהול ערוצים!', ephemeral: true });
+            await interaction.followUp({ content: 'שגיאה: וודא שלבוט יש תפקיד Administrator בשרת!', ephemeral: true });
         }
     }
 
