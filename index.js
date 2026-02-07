@@ -39,40 +39,52 @@ const commands = [
 client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
-        // שים כאן את ה-ID של הבוט שלך בתוך הגרשיים
         await rest.put(Routes.applicationCommands('1469714080552976520'), { body: commands });
         console.log('Techmix System is ready and Live!');
     } catch (error) { console.error(error); }
 });
 
 client.on('interactionCreate', async (interaction) => {
+    // פקודת Setup עם עיצוב סגול ומרשים
     if (interaction.isChatInputCommand() && interaction.commandName === 'setup-tickets') {
         const ticketEmbed = new EmbedBuilder()
-            .setColor(0x2f3136)
-            .setTitle('טיקט 🎫')
-            .setDescription('👇 לפתיחת טיקט לחץ על הכפתור למטה')
-            .setFooter({ text: 'Techmix System' });
+            .setTitle('🔮 מרכז התמיכה של Techmix')
+            .setDescription('זקוקים לעזרה או מעוניינים ברכישה? אתם במקום הנכון!\n\nלחצו על הכפתור למטה כדי לפתוח פנייה אישית מול צוות הניהול.')
+            .setColor('#5865F2') // סגול דיסקורד קלאסי
+            .addFields(
+                { name: '⭐ שירות מהיר', value: 'מענה אנושי תוך זמן קצר', inline: true },
+                { name: '🔒 ביטחון', value: 'טיקט פרטי ומאובטח', inline: true }
+            )
+            .setThumbnail(client.user.displayAvatarURL())
+            .setImage('https://i.imgur.com/your-banner-here.png') // אם יש לך באנר, אפשר לשים פה לינק
+            .setFooter({ text: 'Techmix System • חווית שירות ברמה אחרת', iconURL: client.user.displayAvatarURL() });
 
         const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('start_ticket').setLabel('Create ticket').setEmoji('📩').setStyle(ButtonStyle.Secondary)
+            new ButtonBuilder()
+                .setCustomId('start_ticket')
+                .setLabel('פתח פנייה חדשה')
+                .setEmoji('📩')
+                .setStyle(ButtonStyle.Primary)
         );
         await interaction.reply({ embeds: [ticketEmbed], components: [row] });
     }
 
+    // תפריט בחירת סיבה - נשאר פונקציונלי כפי שביקשת
     if (interaction.isButton() && interaction.customId === 'start_ticket') {
         const selectMenuRow = new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder()
                 .setCustomId('ticket_reason')
-                .setPlaceholder('תבחר סיבה לטיקט שלך')
+                .setPlaceholder('בחר את נושא הפנייה שלך...')
                 .addOptions([
-                    { label: 'תמיכה', description: 'זקוק לעזרה טכנית', value: 'support', emoji: '🛠️' },
-                    { label: 'קנייה', description: 'מעוניין לרכוש מוצר', value: 'buy', emoji: '💰' },
-                    { label: 'שאלה', description: 'יש לי שאלה כללית', value: 'question', emoji: '❓' }
+                    { label: 'תמיכה טכנית', description: 'נתקלת בבעיה? אנחנו כאן', value: 'support', emoji: '🛠️' },
+                    { label: 'רכישת מוצרים', description: 'מעוניין לקנות מאיתנו?', value: 'buy', emoji: '💰' },
+                    { label: 'בירורים כלליים', description: 'כל שאלה אחרת שיש לכם', value: 'question', emoji: '❓' }
                 ])
         );
-        await interaction.reply({ content: 'נא לבחור את סיבת הפנייה:', components: [selectMenuRow], ephemeral: true });
+        await interaction.reply({ content: 'נא לבחור את סיבת הפנייה כדי שנוכל לעזור לכם בצורה הטובה ביותר:', components: [selectMenuRow], ephemeral: true });
     }
 
+    // יצירת הערוץ עם עיצוב סגול תואם
     if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_reason') {
         const reasonLabels = { support: 'תמיכה', buy: 'קנייה', question: 'שאלה' };
         const selectedLabel = reasonLabels[interaction.values[0]];
@@ -89,31 +101,34 @@ client.on('interactionCreate', async (interaction) => {
             });
 
             const welcomeEmbed = new EmbedBuilder()
-                .setColor(0x5865F2)
-                .setTitle(`פנייה בנושא: ${selectedLabel}`)
-                .setDescription('נא לפרט את סיבת הפנייה ונחזור אליך בהקדם.');
+                .setColor('#5865F2')
+                .setTitle(`🔮 פנייה בנושא: ${selectedLabel}`)
+                .setDescription(`שלום ${interaction.user},\nתודה שפנית אלינו. נא לפרט את פנייתך כאן בערוץ וצוות Techmix יתפנה אליך בהקדם!`)
+                .setTimestamp();
 
             const closeBtn = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור טיקט').setStyle(ButtonStyle.Danger).setEmoji('🔒')
+                new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור פנייה').setStyle(ButtonStyle.Danger).setEmoji('🔒')
             );
 
-            await channel.send({ content: `<@${interaction.user.id}>`, embeds: [welcomeEmbed], components: [closeBtn] });
-            await interaction.update({ content: `הטיקט שלך נפתח כאן: <#${channel.id}>`, components: [], ephemeral: true });
+            await channel.send({ content: `<@${interaction.user.id}> | <@&כתוב_כאן_ID_של_רול_ניהול_אם_תרצה>`, embeds: [welcomeEmbed], components: [closeBtn] });
+            await interaction.update({ content: `הטיקט שלך נוצר בהצלחה! לחץ כאן: <#${channel.id}>`, components: [], ephemeral: true });
         } catch (e) { console.error(e); }
     }
 
+    // פקודת פידבק עם צבע סגול תואם
     if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
         const stars = interaction.options.getString('stars');
         const comment = interaction.options.getString('comment');
         const feedbackEmbed = new EmbedBuilder()
-            .setColor(0x5865F2).setTitle('Techmix | Feedback').setThumbnail(interaction.user.displayAvatarURL())
+            .setColor('#5865F2').setTitle('Techmix | Feedback Received').setThumbnail(interaction.user.displayAvatarURL())
             .addFields({ name: 'User:', value: `<@${interaction.user.id}>`, inline: true }, { name: 'Rating:', value: stars, inline: true }, { name: 'Feedback:', value: comment })
             .setFooter({ text: `Techmix System • ${new Date().toLocaleTimeString('he-IL')}` });
-        await interaction.reply({ content: 'תודה!', embeds: [feedbackEmbed] });
+        await interaction.reply({ content: 'תודה רבה על המשוב שלך!', embeds: [feedbackEmbed] });
     }
 
+    // סגירת טיקט
     if (interaction.isButton() && interaction.customId === 'close_ticket') {
-        await interaction.reply('הערוץ ייסגר בעוד 5 שניות...');
+        await interaction.reply('הערוץ ייסגר לצמיתות בעוד 5 שניות...');
         setTimeout(() => interaction.channel.delete().catch(() => {}), 5000);
     }
 });
