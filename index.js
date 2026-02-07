@@ -1,3 +1,7 @@
+const express = require('express');
+const app = express();
+app.get('/', (req, res) => res.send('Bot is alive!'));
+app.listen(3000, () => console.log('Port 3000 is ready!'));
 require('dotenv').config();
 const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, REST, Routes, ApplicationCommandOptionType, StringSelectMenuBuilder } = require('discord.js');
 
@@ -129,5 +133,6 @@ client.on('interactionCreate', async (interaction) => {
         setTimeout(() => interaction.channel.delete(), 5000);
     }
 });
+
 
 client.login(process.env.TOKEN);
