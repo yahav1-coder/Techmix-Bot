@@ -32,7 +32,7 @@ const commands = [
 client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
-        await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
+        await rest.put(Routes.applicationCommands(1469714080552976520), { body: commands });
         console.log('Techmix System is ready!');
     } catch (error) { console.error(error); }
 });
@@ -115,3 +115,4 @@ client.on('interactionCreate', async (interaction) => {
 });
 
 client.login(process.env.TOKEN);
+
