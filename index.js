@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits, REST, Routes, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+שconst { Client, GatewayIntentBits, REST, Routes, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const express = require('express');
 
 const app = express();
@@ -41,7 +41,7 @@ const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
 (async () => {
   try {
     // אל תשכח לשים פה את ה-ID האמיתי שלך!
-    await rest.put(Routes.applicationCommands('YOUR_CLIENT_ID'), { body: commands });
+    await rest.put(Routes.applicationCommands('1469714080552976520'), { body: commands });
   } catch (error) { console.error(error); }
 })();
 
@@ -89,3 +89,4 @@ client.on('interactionCreate', async interaction => {
 });
 
 client.login(process.env.TOKEN);
+
