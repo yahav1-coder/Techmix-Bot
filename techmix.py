@@ -1,6 +1,6 @@
 import discord
 from discord import app_commands
-from discord.ext import commands, tasks
+from discord.ext import commands
 import asyncio
 import os
 from datetime import datetime, timedelta
@@ -22,92 +22,34 @@ VERIFY_ROLE_ID = 1460199709053550743
 user_invites = {}
 guild_invites = {}
 giveaway_data = {}
-user_stats = {}
 
 app = Flask(__name__)
 
 @app.route('/')
 def home():
-    return '''
-    <html>
-        <head>
-            <title>Techmix Bot</title>
-            <style>
-                body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
-                       color: white; font-family: Arial; text-align: center; padding: 50px; }
-                h1 { font-size: 3em; margin: 20px; }
-                .status { background: rgba(255,255,255,0.1); padding: 20px; border-radius: 10px; margin: 20px auto; max-width: 400px; }
-            </style>
-        </head>
-        <body>
-            <h1>🤖 Techmix Bot Online!</h1>
-            <div class="status">
-                <h2>✅ Status: Active</h2>
-                <p>🔥 Ultimate Discord Bot System</p>
-                <p>💎 Premium Features Enabled</p>
-            </div>
-        </body>
-    </html>
-    '''
+    return 'Techmix is Online! 🚀'
 
 def run_flask():
     app.run(host='0.0.0.0', port=int(os.getenv('PORT', 3000)))
 
-def create_progress_bar(current, total, length=12, style='modern'):
+def create_progress_bar(current, total, length=10):
     if total == 0:
         return '░' * length
     filled = int((current / total) * length)
-    if style == 'modern':
-        bar = '█' * filled + '░' * (length - filled)
-    elif style == 'blocks':
-        bar = '▓' * filled + '░' * (length - filled)
-    else:
-        bar = '■' * filled + '□' * (length - filled)
-    return bar
-
-def get_rank_emoji(rank):
-    rank_emojis = {
-        1: '🥇', 2: '🥈', 3: '🥉', 4: '4️⃣', 5: '5️⃣',
-        6: '6️⃣', 7: '7️⃣', 8: '8️⃣', 9: '9️⃣', 10: '🔟'
-    }
-    return rank_emojis.get(rank, f'#{rank}')
-
-def create_banner(text):
-    return f'''
-╔══════════════════════════════════════╗
-║  {text.center(34)}  ║
-╚══════════════════════════════════════╝
-'''
+    return '█' * filled + '░' * (length - filled)
 
 @bot.event
 async def on_ready():
-    print(create_banner('TECHMIX BOT ONLINE'))
     print(f'🤖 Logged in as {bot.user}')
-    print(f'🆔 Bot ID: {bot.user.id}')
-    print(f'🌐 Servers: {len(bot.guilds)}')
     try:
         await tree.sync()
         print('✅ Techmix Ultimate System is Live and Commands Loaded!')
-        print('━' * 50)
         
         for guild in bot.guilds:
             invites = await guild.invites()
             guild_invites[guild.id] = {invite.code: invite.uses for invite in invites}
-            
-        update_status.start()
-        
     except Exception as e:
         print(f'❌ Error during startup: {e}')
-
-@tasks.loop(minutes=5)
-async def update_status():
-    statuses = [
-        discord.Activity(type=discord.ActivityType.watching, name=f"{len(bot.guilds)} שרתים 👀"),
-        discord.Activity(type=discord.ActivityType.listening, name="פקודות חדשות 🎵"),
-        discord.Activity(type=discord.ActivityType.playing, name="Techmix System 🎮"),
-        discord.Activity(type=discord.ActivityType.competing, name="Discord Bots 🏆"),
-    ]
-    await bot.change_presence(activity=random.choice(statuses), status=discord.Status.online)
 
 @bot.event
 async def on_invite_create(invite):
@@ -122,82 +64,35 @@ async def on_member_join(member):
         old_invites = guild_invites.get(member.guild.id, {})
         
         used_invite = None
-        inviter = None
         for invite in new_invites:
             old_uses = old_invites.get(invite.code, 0)
             if invite.uses > old_uses:
                 used_invite = invite
-                inviter = invite.inviter
                 break
         
-        if inviter:
-            inviter_id = inviter.id
+        if used_invite and used_invite.inviter:
+            inviter_id = used_invite.inviter.id
             if inviter_id not in user_invites:
-                user_invites[inviter_id] = {'total': 0, 'fake': 0, 'left': 0, 'bonus': 0}
+                user_invites[inviter_id] = {'total': 0, 'fake': 0, 'left': 0}
             
             account_age = datetime.utcnow() - member.created_at
             if account_age < timedelta(days=7):
                 user_invites[inviter_id]['fake'] += 1
             else:
                 user_invites[inviter_id]['total'] += 1
-                
-            if user_invites[inviter_id]['total'] % 10 == 0:
-                user_invites[inviter_id]['bonus'] += 1
         
         guild_invites[member.guild.id] = {invite.code: invite.uses for invite in new_invites}
         
         welcome_embed = discord.Embed(
-            title='🎊 ברוכים הבאים לשרת Techmix!',
-            description=f'''
-╔══════════════════════════════════════╗
-║     **{member.name}** הצטרף לשרת!     
-╚══════════════════════════════════════╝
-
-{member.mention} ברוך הבא למשפחת **Techmix**! 🎉
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-            color=0x00ff88,
+            title='🎉 חבר חדש הצטרף!',
+            description=f'ברוכים הבאים {member.mention} לשרת **Techmix**!',
+            color=0x00ff00,
             timestamp=datetime.utcnow()
         )
-        
         welcome_embed.set_thumbnail(url=member.display_avatar.url)
-        welcome_embed.set_image(url='https://i.imgur.com/wSTFkRM.png')
-        
-        welcome_embed.add_field(
-            name='👤 פרטי המשתמש',
-            value=f'''```yaml
-שם: {member.name}
-ID: {member.id}
-תג: {member.discriminator}
-```''',
-            inline=True
-        )
-        
-        welcome_embed.add_field(
-            name='📊 מידע כללי',
-            value=f'''```ini
-[חבר מספר] {member.guild.member_count}
-[חשבון נוצר] {(datetime.utcnow() - member.created_at).days} ימים
-[הצטרף] עכשיו
-```''',
-            inline=True
-        )
-        
-        if inviter:
-            welcome_embed.add_field(
-                name='🎯 הוזמן על ידי',
-                value=f'''```diff
-+ {inviter.name}
-+ סה"כ הזמנות: {user_invites[inviter_id]['total']}
-```''',
-                inline=False
-            )
-        
-        welcome_embed.set_footer(
-            text=f'Techmix System • חבר #{member.guild.member_count}',
-            icon_url=LOGO_URL
-        )
+        welcome_embed.add_field(name='📊 מספר חברים', value=f'**{member.guild.member_count}**', inline=True)
+        welcome_embed.add_field(name='📅 חשבון נוצר', value=f'<t:{int(member.created_at.timestamp())}:R>', inline=True)
+        welcome_embed.set_footer(text='Techmix System', icon_url=LOGO_URL)
         
         for channel in member.guild.text_channels:
             if 'welcome' in channel.name.lower() or 'general' in channel.name.lower():
@@ -213,25 +108,9 @@ async def on_member_remove(member):
         invites = await member.guild.invites()
         guild_invites[member.guild.id] = {invite.code: invite.uses for invite in invites}
         
-        goodbye_embed = discord.Embed(
-            title='👋 חבר עזב את השרת',
-            description=f'''
-**{member.name}** עזב את השרת
-
-```diff
-- חברים כעת: {member.guild.member_count}
-```
-''',
-            color=0xff4444,
-            timestamp=datetime.utcnow()
-        )
-        goodbye_embed.set_thumbnail(url=member.display_avatar.url)
-        goodbye_embed.set_footer(text='Techmix System', icon_url=LOGO_URL)
-        
-        for channel in member.guild.text_channels:
-            if 'welcome' in channel.name.lower() or 'general' in channel.name.lower():
-                await channel.send(embed=goodbye_embed)
-                break
+        for user_id, stats in user_invites.items():
+            if stats['total'] > 0:
+                stats['left'] = stats.get('left', 0) + 1
                 
     except:
         pass
@@ -239,67 +118,32 @@ async def on_member_remove(member):
 @tree.command(name='setup-verify', description='שליחת הודעת אימות (Verify)')
 async def setup_verify(interaction: discord.Interaction):
     embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║         🔐 **מערכת אימות Techmix**         ║
-╚═══════════════════════════════════════╝
-
-**ברוכים הבאים לשרת Techmix! 🎉**
-
-```css
-┌─────────────────────────────────┐
-│  ⚡ אבטחה מתקדמת                │
-│  🛡️ הגנה מפני בוטים             │
-│  ✨ גישה מיידית לכל הערוצים    │
-│  🎯 תהליך אימות מהיר            │
-└─────────────────────────────────┘
-```
-
-**🔓 לחצו על הכפתור למטה כדי לאמת את עצמכם**
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
+        title='🔐 מערכת אימות Techmix',
+        description='**ברוכים הבאים לשרת Techmix!**\n\n'
+                    '```\n'
+                    '⚡ אבטחה מתקדמת\n'
+                    '🛡️ הגנת אנטי-בוט\n'
+                    '✨ גישה מיידית לשרת\n'
+                    '```\n\n'
+                    '**לחצו על הכפתור למטה כדי לאמת את עצמכם**\n'
+                    '━━━━━━━━━━━━━━━━━━━━━━',
         color=0x5865f2
     )
-    
     embed.set_thumbnail(url=LOGO_URL)
     embed.set_image(url='https://i.imgur.com/placeholder.png')
-    
     embed.add_field(
         name='📋 מה קורה אחרי האימות?',
-        value='''```yaml
-✓ גישה מלאה לכל הערוצים
-✓ יכולת לשלוח הודעות ותמונות
-✓ הצטרפות רשמית לקהילה
-✓ קבלת עדכונים והודעות
-```''',
+        value='• גישה לכל הערוצים\n• יכולת לשלוח הודעות\n• הצטרפות לקהילה',
         inline=False
     )
-    
-    embed.add_field(
-        name='🔒 אבטחת המידע שלך',
-        value='```\nהאימות שלנו מאובטח ב-100%\nאנחנו לא שומרים מידע אישי\n```',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='⚡ תהליך מהיר',
-        value='```\nלוקח פחות מ-2 שניות\nללא צורך במידע נוסף\n```',
-        inline=True
-    )
-    
-    embed.set_footer(
-        text='Techmix Security System • 2024 © All Rights Reserved',
-        icon_url=LOGO_URL
-    )
+    embed.set_footer(text='Techmix Security System • 2024', icon_url=LOGO_URL)
     embed.timestamp = datetime.utcnow()
     
     button = discord.ui.Button(
-        label='לחץ כאן לאימות מיידי',
+        label='✅ לחץ כאן לאימות',
         style=discord.ButtonStyle.success,
         custom_id='verify_user',
-        emoji='✅'
+        emoji='🔓'
     )
     view = discord.ui.View(timeout=None)
     view.add_item(button)
@@ -309,83 +153,40 @@ async def setup_verify(interaction: discord.Interaction):
 @tree.command(name='setup-tickets', description='שליחת הודעת פתיחת טיקטים')
 async def setup_tickets(interaction: discord.Interaction):
     embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║      🎫 **מרכז התמיכה של Techmix**       ║
-╚═══════════════════════════════════════╝
-
-**זקוקים לעזרה? אנחנו כאן בשבילכם! 24/7** 💼
-
-```css
-╭──────────────────────────────────╮
-│  ⚡ תגובה תוך פחות מ-5 דקות     │
-│  🔒 פרטיות מוחלטת וערוץ אישי    │
-│  👥 צוות מקצועי ומנוסה          │
-│  💎 שירות ברמה VIP ללא המתנה    │
-│  🎯 פתרונות מהירים ויעילים      │
-╰──────────────────────────────────╯
-```
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
+        title='🎫 מרכז התמיכה של Techmix',
+        description='**זקוקים לעזרה או מעוניינים ברכישה?**\n'
+                    '━━━━━━━━━━━━━━━━━━━━━━\n\n'
+                    '```css\n'
+                    '[⚡] תגובה מהירה - תוך דקות\n'
+                    '[🔒] פרטיות מלאה - ערוץ אישי\n'
+                    '[👥] צוות מקצועי - תמיכה 24/7\n'
+                    '[💎] שירות VIP - ללא המתנה\n'
+                    '```\n',
         color=0x9b59b6
     )
-    
     embed.set_thumbnail(url=LOGO_URL)
     
     embed.add_field(
-        name='🛠️ תמיכה טכנית',
-        value='''```diff
-+ בעיות טכניות
-+ באגים ותקלות
-+ שאלות כלליות
-+ עזרה בהתקנה
-```''',
+        name='📩 תמיכה טכנית',
+        value='בעיות טכניות, באגים, שאלות',
         inline=True
     )
-    
     embed.add_field(
         name='💰 רכישת מוצרים',
-        value='''```yaml
-- מחירים והנחות
-- פרטי מוצרים
-- תהליך תשלום
-- אחריות ותמיכה
-```''',
+        value='מוצרים, מחירים, תשלומים',
+        inline=True
+    )
+    embed.add_field(
+        name='⏱️ זמן תגובה ממוצע',
+        value='**< 5 דקות**',
         inline=True
     )
     
-    embed.add_field(
-        name='⚠️ דיווחים',
-        value='''```ini
-[דיווח על משתמש]
-[דיווח על באג]
-[בעיית אבטחה]
-[הצעות שיפור]
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📊 הסטטיסטיקה שלנו',
-        value='''```apache
-זמן תגובה ממוצע: < 5 דקות
-שביעות רצון: 98.5%
-טיקטים שנפתרו: +10,000
-דירוג: ⭐⭐⭐⭐⭐
-```''',
-        inline=False
-    )
-    
-    embed.set_footer(
-        text='Techmix Support System • הקלק למטה לפתיחת פנייה מיידית',
-        icon_url=LOGO_URL
-    )
+    embed.set_footer(text='Techmix Support System • הקלק למטה לפתיחת פנייה', icon_url=LOGO_URL)
     embed.timestamp = datetime.utcnow()
     
     button = discord.ui.Button(
-        label='📩 פתח טיקט תמיכה עכשיו',
+        label='📩 פתח טיקט תמיכה',
         style=discord.ButtonStyle.primary,
         custom_id='start_ticket',
         emoji='🎫'
@@ -397,141 +198,62 @@ async def setup_tickets(interaction: discord.Interaction):
 
 @tree.command(name='invites', description='בדיקת כמות ההזמנות שלי')
 async def invites(interaction: discord.Interaction):
-    stats = user_invites.get(interaction.user.id, {'total': 0, 'fake': 0, 'left': 0, 'bonus': 0})
+    stats = user_invites.get(interaction.user.id, {'total': 0, 'fake': 0, 'left': 0})
     
     total = stats['total']
     fake = stats['fake']
     left = stats.get('left', 0)
-    bonus = stats.get('bonus', 0)
     real = total - left
     
-    progress = create_progress_bar(real, max(total, 1), 15, 'modern')
-    success_rate = int((real/total*100) if total > 0 else 0)
-    
-    sorted_users = sorted(user_invites.items(), key=lambda x: x[1]['total'], reverse=True)
-    rank = next((i+1 for i, (uid, _) in enumerate(sorted_users) if uid == interaction.user.id), 0)
-    
-    color = 0x2ecc71 if success_rate >= 80 else (0xf39c12 if success_rate >= 50 else 0xe74c3c)
+    progress = create_progress_bar(real, total if total > 0 else 1, 15)
     
     embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║    📊 **סטטיסטיקות ההזמנות שלך**      ║
-╚═══════════════════════════════════════╝
-
-**{interaction.user.mention}**
-`{interaction.user.name}#{interaction.user.discriminator}`
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-        color=color,
+        title='📊 סטטיסטיקות ההזמנות שלך',
+        description=f'**{interaction.user.mention}**\n━━━━━━━━━━━━━━━━━━━━━━',
+        color=0x3498db,
         timestamp=datetime.utcnow()
     )
-    
     embed.set_thumbnail(url=interaction.user.display_avatar.url)
     
     embed.add_field(
         name='✅ הזמנות אמיתיות',
-        value=f'''```diff
-+ {real} משתמשים פעילים
-```''',
+        value=f'```diff\n+ {real} משתמשים```',
         inline=True
     )
-    
     embed.add_field(
         name='🤖 הזמנות פייק',
-        value=f'''```diff
-- {fake} חשבונות פייק
-```''',
+        value=f'```diff\n- {fake} משתמשים```',
         inline=True
     )
-    
     embed.add_field(
         name='👋 עזבו את השרת',
-        value=f'''```yaml
-{left} משתמשים
-```''',
+        value=f'```yaml\n{left} משתמשים```',
         inline=True
     )
     
     embed.add_field(
         name='📈 סה"כ הזמנות',
-        value=f'''```css
-[Total] {total} הזמנות
-```''',
+        value=f'```fix\n{total} הזמנות```',
         inline=True
     )
-    
     embed.add_field(
         name='💯 שיעור הצלחה',
-        value=f'''```ini
-[Success Rate] {success_rate}%
-```''',
+        value=f'```css\n{int((real/total*100) if total > 0 else 0)}%```',
+        inline=True
+    )
+    embed.add_field(
+        name='🏆 דירוג',
+        value=f'```python\n#{list(sorted(user_invites.items(), key=lambda x: x[1]["total"], reverse=True)).index((interaction.user.id, stats)) + 1 if interaction.user.id in user_invites else "N/A"}```',
         inline=True
     )
     
     embed.add_field(
-        name='🏆 הדירוג שלך',
-        value=f'''```python
-# {rank} מתוך {len(user_invites)}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🎁 בונוסים',
-        value=f'''```fix
-{bonus} בונוסים (כל 10 הזמנות)
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='⭐ רמת מעורבות',
-        value=f'''```css
-{'[VIP Member]' if real >= 50 else '[Active Member]' if real >= 20 else '[Member]'}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🎯 יעד הבא',
-        value=f'''```yaml
-{((rank//10 + 1) * 10) - total} הזמנות ליעד הבא
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📊 התקדמות להזמנה הבאה',
-        value=f'`{progress}` **{real}/{total}**',
+        name='📊 התקדמות',
+        value=f'`{progress}` {real}/{total}',
         inline=False
     )
     
-    achievements = []
-    if total >= 10:
-        achievements.append('🏅 מזמין מתחיל')
-    if total >= 25:
-        achievements.append('🥉 מזמין ארד')
-    if total >= 50:
-        achievements.append('🥈 מזמין כסף')
-    if total >= 100:
-        achievements.append('🥇 מזמין זהב')
-    if success_rate >= 90:
-        achievements.append('💎 שיעור הצלחה גבוה')
-        
-    if achievements:
-        embed.add_field(
-            name='🏆 הישגים שהשגת',
-            value='```\n' + '\n'.join(achievements) + '\n```',
-            inline=False
-        )
-    
-    embed.set_footer(
-        text=f'Techmix Invite Tracker • עודכן לאחרונה',
-        icon_url=LOGO_URL
-    )
+    embed.set_footer(text='Techmix Invite Tracker', icon_url=LOGO_URL)
     
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -540,407 +262,98 @@ async def leaderboard(interaction: discord.Interaction):
     sorted_users = sorted(user_invites.items(), key=lambda x: x[1]['total'], reverse=True)[:10]
     
     embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║     🏆 **לוח המובילים - הזמנות**      ║
-╚═══════════════════════════════════════╝
-
-**Top 10 המזמינים המובילים בשרת Techmix**
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-''',
+        title='🏆 לוח המובילים - הזמנות',
+        description='**Top 10 המזמינים המובילים בשרת**\n━━━━━━━━━━━━━━━━━━━━━━\n',
         color=0xffd700,
         timestamp=datetime.utcnow()
     )
-    
     embed.set_thumbnail(url=LOGO_URL)
+    
+    medals = ['🥇', '🥈', '🥉']
     
     if not sorted_users:
         embed.add_field(
             name='❌ אין נתונים',
-            value='```\nעדיין אין הזמנות בשרת\nהיה הראשון להזמין!\n```',
+            value='עדיין אין הזמנות בשרת',
             inline=False
         )
     else:
+        leaderboard_text = ''
         for i, (user_id, data) in enumerate(sorted_users):
+            medal = medals[i] if i < 3 else f'`#{i+1}`'
             real = data['total'] - data.get('left', 0)
-            fake = data['fake']
-            rank_emoji = get_rank_emoji(i + 1)
+            bar = create_progress_bar(real, sorted_users[0][1]['total'], 10)
             
-            max_invites = sorted_users[0][1]['total']
-            bar = create_progress_bar(real, max_invites, 12, 'modern')
-            
-            user = await bot.fetch_user(user_id)
-            
-            value = f'''```css
-{bar} {real} הזמנות
-```
-**פייק:** `{fake}` • **הצלחה:** `{int((real/(real+fake)*100) if (real+fake) > 0 else 0)}%`
-'''
-            
-            embed.add_field(
-                name=f'{rank_emoji} {user.name}',
-                value=value,
-                inline=False
-            )
+            leaderboard_text += f'{medal} <@{user_id}>\n'
+            leaderboard_text += f'   └ `{bar}` **{real}** הזמנות אמיתיות\n\n'
+        
+        embed.description += leaderboard_text
     
     total_invites = sum(data['total'] for _, data in user_invites.items())
     total_fake = sum(data['fake'] for _, data in user_invites.items())
-    total_left = sum(data.get('left', 0) for _, data in user_invites.items())
     
     embed.add_field(
-        name='📊 סטטיסטיקות כלליות של השרת',
-        value=f'''```yaml
-סה"כ הזמנות:        {total_invites}
-הזמנות אמיתיות:     {total_invites - total_fake}
-הזמנות פייק:        {total_fake}
-עזבו את השרת:      {total_left}
-משתמשים פעילים:    {len(user_invites)}
-ממוצע להזמנה:      {total_invites // max(len(user_invites), 1)}
-```''',
+        name='📊 סטטיסטיקות כלליות',
+        value=f'```yaml\nסה"כ הזמנות: {total_invites}\nהזמנות אמיתיות: {total_invites - total_fake}\nהזמנות פייק: {total_fake}```',
         inline=False
     )
     
-    embed.set_footer(
-        text=f'Techmix Leaderboard • מתעדכן בזמן אמת • {len(user_invites)} משתתפים',
-        icon_url=LOGO_URL
-    )
-    
-    await interaction.response.send_message(embed=embed)
-
-@tree.command(name='server-stats', description='סטטיסטיקות מפורטות של השרת')
-async def server_stats(interaction: discord.Interaction):
-    guild = interaction.guild
-    
-    total_members = guild.member_count
-    bots = len([m for m in guild.members if m.bot])
-    humans = total_members - bots
-    online = len([m for m in guild.members if m.status != discord.Status.offline])
-    
-    text_channels = len(guild.text_channels)
-    voice_channels = len(guild.voice_channels)
-    categories = len(guild.categories)
-    roles = len(guild.roles)
-    
-    embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║      📊 **סטטיסטיקות השרת**           ║
-╚═══════════════════════════════════════╝
-
-**{guild.name}**
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-        color=0x3498db,
-        timestamp=datetime.utcnow()
-    )
-    
-    if guild.icon:
-        embed.set_thumbnail(url=guild.icon.url)
-    
-    embed.add_field(
-        name='👥 חברים',
-        value=f'''```yaml
-סה"כ:     {total_members}
-משתמשים: {humans}
-בוטים:    {bots}
-מחוברים: {online}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📁 ערוצים',
-        value=f'''```ini
-[טקסט]    {text_channels}
-[קול]     {voice_channels}
-[קטגוריות] {categories}
-[סה"כ]    {text_channels + voice_channels}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🎭 תפקידים',
-        value=f'''```css
-{roles} תפקידים
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='👑 בעלים',
-        value=f'''```diff
-+ {guild.owner.name}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📅 נוצר',
-        value=f'''```fix
-{guild.created_at.strftime("%d/%m/%Y")}
-לפני {(datetime.utcnow() - guild.created_at).days} ימים
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🔰 רמת אימות',
-        value=f'''```python
-{guild.verification_level}
-```''',
-        inline=True
-    )
-    
-    boost_level = guild.premium_tier
-    boost_count = guild.premium_subscription_count
-    
-    embed.add_field(
-        name='💎 Nitro Boosts',
-        value=f'''```yaml
-רמה:   {boost_level}
-בוסטים: {boost_count}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🌐 מזהה שרת',
-        value=f'''```\n{guild.id}\n```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📈 פעילות',
-        value=f'''```css
-{int((online/total_members)*100)}% מחוברים כעת
-```''',
-        inline=True
-    )
-    
-    embed.set_footer(
-        text=f'Techmix Server Statistics • {guild.name}',
-        icon_url=LOGO_URL
-    )
-    
-    await interaction.response.send_message(embed=embed)
-
-@tree.command(name='user-info', description='מידע מפורט על משתמש')
-@app_commands.describe(user='המשתמש לבדיקה')
-async def user_info(interaction: discord.Interaction, user: discord.Member = None):
-    user = user or interaction.user
-    
-    roles = [role.mention for role in user.roles if role.name != "@everyone"]
-    roles_display = ', '.join(roles[:10]) if roles else 'אין תפקידים'
-    
-    embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║       👤 **פרופיל משתמש**              ║
-╚═══════════════════════════════════════╝
-
-{user.mention}
-`{user.name}#{user.discriminator}`
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-        color=user.color if user.color != discord.Color.default() else discord.Color.blue(),
-        timestamp=datetime.utcnow()
-    )
-    
-    embed.set_thumbnail(url=user.display_avatar.url)
-    if user.banner:
-        embed.set_image(url=user.banner.url)
-    
-    embed.add_field(
-        name='🆔 מזהה',
-        value=f'```\n{user.id}\n```',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📅 חשבון נוצר',
-        value=f'```\n{user.created_at.strftime("%d/%m/%Y")}\nלפני {(datetime.utcnow() - user.created_at).days} ימים\n```',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='📥 הצטרף לשרת',
-        value=f'```\n{user.joined_at.strftime("%d/%m/%Y")}\nלפני {(datetime.utcnow() - user.joined_at).days} ימים\n```',
-        inline=True
-    )
-    
-    status_emojis = {
-        discord.Status.online: '🟢 מחובר',
-        discord.Status.idle: '🟡 לא פעיל',
-        discord.Status.dnd: '🔴 לא להפריע',
-        discord.Status.offline: '⚫ לא מחובר'
-    }
-    
-    embed.add_field(
-        name='💚 סטטוס',
-        value=f'```\n{status_emojis.get(user.status, "לא ידוע")}\n```',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🎭 תפקידים',
-        value=f'```\n{len(roles)} תפקידים\n```',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='🎨 צבע',
-        value=f'```\n{str(user.color)}\n```',
-        inline=True
-    )
-    
-    if user.premium_since:
-        embed.add_field(
-            name='💎 Nitro Booster',
-            value=f'```diff\n+ מאז {user.premium_since.strftime("%d/%m/%Y")}\n```',
-            inline=False
-        )
-    
-    stats = user_invites.get(user.id, {'total': 0, 'fake': 0})
-    if stats['total'] > 0:
-        embed.add_field(
-            name='📊 סטטיסטיקות הזמנות',
-            value=f'''```yaml
-הזמנות: {stats['total']}
-פייק:    {stats['fake']}
-```''',
-            inline=True
-        )
-    
-    embed.add_field(
-        name='🎭 תפקידים מלאים',
-        value=roles_display if len(roles_display) < 1024 else 'יותר מדי תפקידים להצגה',
-        inline=False
-    )
-    
-    embed.set_footer(
-        text=f'Techmix User Profile • ID: {user.id}',
-        icon_url=LOGO_URL
-    )
+    embed.set_footer(text=f'מתעדכן בזמן אמת • {len(user_invites)} משתמשים פעילים', icon_url=LOGO_URL)
     
     await interaction.response.send_message(embed=embed)
 
 @tree.command(name='feedback', description='שלח משוב')
 @app_commands.describe(stars='דירוג', comment='הערות')
 @app_commands.choices(stars=[
-    app_commands.Choice(name='⭐⭐⭐⭐⭐ מושלם! הכי טוב שיש', value='5'),
-    app_commands.Choice(name='⭐⭐⭐⭐ מצוין! מאוד מרוצה', value='4'),
-    app_commands.Choice(name='⭐⭐⭐ טוב, יש מה לשפר', value='3'),
-    app_commands.Choice(name='⭐⭐ בינוני, צריך שיפורים', value='2'),
-    app_commands.Choice(name='⭐ לא טוב, מאוכזב', value='1')
+    app_commands.Choice(name='⭐⭐⭐⭐⭐ מעולה', value='5'),
+    app_commands.Choice(name='⭐⭐⭐⭐ טוב מאוד', value='4'),
+    app_commands.Choice(name='⭐⭐⭐ טוב', value='3'),
+    app_commands.Choice(name='⭐⭐ בינוני', value='2'),
+    app_commands.Choice(name='⭐ לא טוב', value='1')
 ])
 async def feedback(interaction: discord.Interaction, stars: str, comment: str):
     star_display = '⭐' * int(stars)
-    star_ratings = {
-        '5': {'color': 0x2ecc71, 'emoji': '🌟', 'text': 'מושלם'},
-        '4': {'color': 0x3498db, 'emoji': '😊', 'text': 'מצוין'},
-        '3': {'color': 0xf39c12, 'emoji': '😐', 'text': 'טוב'},
-        '2': {'color': 0xe67e22, 'emoji': '😕', 'text': 'בינוני'},
-        '1': {'color': 0xe74c3c, 'emoji': '😞', 'text': 'גרוע'}
-    }
-    
-    rating = star_ratings[stars]
     
     embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║      🌟 **משוב חדש התקבל!**           ║
-╚═══════════════════════════════════════╝
-
-{rating['emoji']} **דירוג: {rating['text']}**
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-        color=rating['color'],
+        title='🌟 משוב חדש התקבל!',
+        description='━━━━━━━━━━━━━━━━━━━━━━',
+        color=0xe74c3c if int(stars) <= 2 else (0xf39c12 if int(stars) == 3 else 0x2ecc71),
         timestamp=datetime.utcnow()
     )
     
     embed.set_thumbnail(url=interaction.user.display_avatar.url)
     
     embed.add_field(
-        name='⭐ הדירוג',
-        value=f'''```css
-{star_display} ({stars}/5)
-
-[Rating] {rating['text']}
-```''',
+        name='⭐ דירוג',
+        value=f'```\n{star_display} ({stars}/5)```',
         inline=False
     )
-    
     embed.add_field(
-        name='💬 התגובה',
-        value=f'''```yaml
-"{comment}"
-```''',
+        name='💬 תגובה',
+        value=f'```\n{comment}```',
         inline=False
     )
-    
     embed.add_field(
         name='👤 נשלח על ידי',
-        value=f'''```diff
-+ {interaction.user.name}
-+ ID: {interaction.user.id}
-```''',
+        value=f'{interaction.user.mention}\n`{interaction.user.id}`',
         inline=True
     )
-    
     embed.add_field(
-        name='📅 תאריך ושעה',
-        value=f'''```fix
-{datetime.utcnow().strftime("%d/%m/%Y %H:%M")}
-```''',
+        name='📅 תאריך',
+        value=f'<t:{int(datetime.utcnow().timestamp())}:F>',
         inline=True
     )
     
-    embed.add_field(
-        name='🌐 שרת',
-        value=f'''```ini
-[{interaction.guild.name}]
-```''',
-        inline=True
-    )
-    
-    embed.set_footer(
-        text=f'Techmix Feedback System • תודה על המשוב!',
-        icon_url=LOGO_URL
-    )
+    embed.set_footer(text='Techmix Feedback System', icon_url=LOGO_URL)
     
     success_embed = discord.Embed(
         title='✅ המשוב נשלח בהצלחה!',
-        description=f'''
-╔═══════════════════════════════════════╗
-
-**תודה רבה {interaction.user.mention}!** {rating['emoji']}
-
-הדירוג שלך: **{star_display}**
-
-```diff
-+ המשוב שלך התקבל ונשמר במערכת
-+ הצוות שלנו יקרא אותו בקרוב
-+ המשוב שלך עוזר לנו להשתפר! 💙
-```
-
-**אנחנו מעריכים את זמנך וההשקעה שלך!**
-
-╚═══════════════════════════════════════╝
-''',
-        color=rating['color']
+        description=f'תודה רבה {interaction.user.mention} על המשוב שלך!\n\n'
+                    f'הדירוג שלך: {star_display}\n'
+                    f'המשוב שלך עוזר לנו להשתפר! 💙',
+        color=0x2ecc71
     )
-    success_embed.set_thumbnail(url=LOGO_URL)
-    success_embed.set_footer(text='Techmix • תודה שבחרת בנו!', icon_url=LOGO_URL)
+    success_embed.set_footer(text='Techmix', icon_url=LOGO_URL)
     
     await interaction.response.send_message(embed=success_embed, ephemeral=True)
     await interaction.channel.send(embed=embed)
@@ -953,145 +366,76 @@ async def start_giveaway(interaction: discord.Interaction, prize: str, minutes: 
         'participants': set(),
         'prize': prize,
         'host': interaction.user.id,
-        'end_time': datetime.utcnow() + timedelta(minutes=minutes),
-        'message': None
+        'end_time': datetime.utcnow() + timedelta(minutes=minutes)
     }
     
     end_timestamp = int((datetime.utcnow() + timedelta(minutes=minutes)).timestamp())
     
     embed = discord.Embed(
-        title='',
-        description=f'''
-╔═══════════════════════════════════════╗
-║         🎁 **הגרלה חדשה!**            ║
-╚═══════════════════════════════════════╝
-
-**{prize}**
-
-```css
-╭──────────────────────────────────╮
-│  🎯 הזדמנות לזכות בפרס מדהים!   │
-│  ⚡ הגרלה הוגנת ושקופה           │
-│  🎊 כולם יכולים להשתתף           │
-╰──────────────────────────────────╯
-```
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-        color=0xff1493,
+        title='🎁 הגרלה חדשה!',
+        description=f'**{prize}**\n━━━━━━━━━━━━━━━━━━━━━━',
+        color=0xe91e63,
         timestamp=datetime.utcnow()
     )
-    
     embed.set_thumbnail(url=LOGO_URL)
     
     embed.add_field(
-        name='🎯 הפרס המושלם',
-        value=f'''```yaml
-{prize}
-```''',
+        name='🎯 הפרס',
+        value=f'```yaml\n{prize}```',
         inline=False
     )
-    
     embed.add_field(
-        name='⏰ זמן סיום',
-        value=f'''```fix
-{datetime.utcnow() + timedelta(minutes=minutes)}
-```
-<t:{end_timestamp}:F>
-<t:{end_timestamp}:R>''',
+        name='⏰ מסתיים ב',
+        value=f'<t:{end_timestamp}:F>\n<t:{end_timestamp}:R>',
         inline=True
     )
-    
     embed.add_field(
         name='👥 משתתפים',
-        value='''```diff
-+ 0 משתתפים כרגע
-```''',
+        value='```\n0 משתתפים```',
         inline=True
     )
-    
     embed.add_field(
         name='🎲 סיכוי לזכייה',
-        value='''```css
-[Chance] 100%
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='👑 מארגן ההגרלה',
-        value=f'''```diff
-+ {interaction.user.name}
-```''',
-        inline=True
-    )
-    
-    embed.add_field(
-        name='⏱️ זמן שנותר',
-        value=f'''```apache
-{minutes} דקות
-```''',
+        value='```\n100%```',
         inline=True
     )
     
     embed.add_field(
         name='📋 איך להשתתף?',
-        value='''```yaml
-לחצו על הכפתור 🎉 למטה כדי להצטרף!
-```''',
+        value='לחצו על הכפתור 🎉 למטה!',
         inline=False
     )
     
-    embed.set_footer(
-        text=f'Techmix Giveaway System • בהצלחה לכולם! 🍀',
-        icon_url=interaction.user.display_avatar.url
-    )
+    embed.set_footer(text=f'מארגן: {interaction.user} • Techmix Giveaway System', icon_url=interaction.user.display_avatar.url)
     
     button = discord.ui.Button(
-        label='🎉 השתתף בהגרלה עכשיו!',
+        label='השתתף בהגרלה!',
         style=discord.ButtonStyle.success,
         custom_id=f'join_g_{giveaway_id}',
-        emoji='🎊'
+        emoji='🎉'
     )
     view = discord.ui.View(timeout=None)
     view.add_item(button)
     
-    await interaction.response.send_message(embed=embed, view=view)
+    msg = await interaction.response.send_message(embed=embed, view=view)
     msg = await interaction.original_response()
-    giveaway_data[giveaway_id]['message'] = msg
     
     async def update_participants():
-        await asyncio.sleep(15)
+        await asyncio.sleep(10)
         while datetime.utcnow() < giveaway_data[giveaway_id]['end_time']:
             participants_count = len(giveaway_data[giveaway_id]['participants'])
             chance = f'{int(100/participants_count) if participants_count > 0 else 100}%'
-            time_left = giveaway_data[giveaway_id]['end_time'] - datetime.utcnow()
-            minutes_left = int(time_left.total_seconds() / 60)
             
             embed.set_field_at(
                 1,
                 name='👥 משתתפים',
-                value=f'''```diff
-+ {participants_count} משתתפים!
-```''',
+                value=f'```\n{participants_count} משתתפים```',
                 inline=True
             )
-            
             embed.set_field_at(
                 2,
                 name='🎲 סיכוי לזכייה',
-                value=f'''```css
-[Chance] {chance}
-```''',
-                inline=True
-            )
-            
-            embed.set_field_at(
-                4,
-                name='⏱️ זמן שנותר',
-                value=f'''```apache
-{minutes_left} דקות
-```''',
+                value=f'```\n{chance}```',
                 inline=True
             )
             
@@ -1112,94 +456,37 @@ async def start_giveaway(interaction: discord.Interaction, prize: str, minutes: 
     
     if participants:
         winner = random.choice(participants)
-        winner_user = await bot.fetch_user(winner)
         
         winner_embed = discord.Embed(
-            title='',
-            description=f'''
-╔═══════════════════════════════════════╗
-║      🎊 **יש לנו זוכה!**              ║
-╚═══════════════════════════════════════╝
-
-**ההגרלה עבור {prize} הסתיימה!**
-
-```css
-╭──────────────────────────────────╮
-│  🎉 מזל טוב לזוכה המאושר!       │
-│  🏆 זכייה הוגנת ומאושרת         │
-╰──────────────────────────────────╯
-```
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
+            title='🎊 יש לנו זוכה!',
+            description=f'**ההגרלה עבור {prize} הסתיימה!**\n━━━━━━━━━━━━━━━━━━━━━━',
             color=0xffd700,
             timestamp=datetime.utcnow()
         )
-        
-        winner_embed.set_thumbnail(url=winner_user.display_avatar.url)
-        
         winner_embed.add_field(
             name='🏆 הזוכה המאושר',
-            value=f'''# <@{winner}>
-```diff
-+ {winner_user.name}
-+ מזל טוב! 🎊🎉
-```''',
+            value=f'# <@{winner}>\n```\nמזל טוב! 🎉```',
             inline=False
         )
-        
         winner_embed.add_field(
-            name='🎁 הפרס שזכית בו',
-            value=f'''```yaml
-{prize}
-```''',
+            name='🎁 הפרס',
+            value=f'```\n{prize}```',
             inline=True
         )
-        
         winner_embed.add_field(
             name='👥 סה"כ משתתפים',
-            value=f'''```css
-{len(participants)} משתתפים
-```''',
+            value=f'```\n{len(participants)}```',
             inline=True
         )
+        winner_embed.set_thumbnail(url=LOGO_URL)
+        winner_embed.set_footer(text='Techmix Giveaway System', icon_url=LOGO_URL)
         
-        winner_embed.add_field(
-            name='🎲 הסיכוי שלך היה',
-            value=f'''```fix
-{int(100/len(participants))}%
-```''',
-            inline=True
-        )
-        
-        winner_embed.add_field(
-            name='📋 מה הלאה?',
-            value='''```diff
-+ צור קשר עם המנהלים לקבלת הפרס
-+ הצג הודעה זו כהוכחת זכייה
-```''',
-            inline=False
-        )
-        
-        winner_embed.set_footer(
-            text=f'Techmix Giveaway System • {datetime.utcnow().strftime("%d/%m/%Y %H:%M")}',
-            icon_url=LOGO_URL
-        )
-        
-        await interaction.channel.send(f'🎊 <@{winner}> 🎊', embed=winner_embed)
+        await interaction.channel.send(f'<@{winner}>', embed=winner_embed)
     else:
         no_participants = discord.Embed(
             title='❌ ההגרלה בוטלה',
-            description=f'''
-```diff
-- לא היו משתתפים בהגרלה
-- הפרס: {prize}
-```
-
-**ההגרלה הבאה בקרוב!**
-''',
-            color=0xe74c3c,
-            timestamp=datetime.utcnow()
+            description=f'לא היו משתתפים בהגרלה עבור **{prize}**',
+            color=0xe74c3c
         )
         no_participants.set_footer(text='Techmix Giveaway System', icon_url=LOGO_URL)
         await interaction.channel.send(embed=no_participants)
@@ -1218,47 +505,29 @@ async def on_interaction(interaction: discord.Interaction):
                 await interaction.user.add_roles(role)
                 
                 success_embed = discord.Embed(
-                    title='',
-                    description=f'''
-╔═══════════════════════════════════════╗
-║      ✅ **אומתת בהצלחה!**             ║
-╚═══════════════════════════════════════╝
-
-**ברוכים הבאים {interaction.user.mention}!** 🎉
-
-```diff
-+ ✓ גישה לכל הערוצים הוענקה
-+ ✓ אתה חלק מהקהילה עכשיו
-+ ✓ תהנה מהשרת והחברים!
-```
-
-**🎯 מה מומלץ לעשות עכשיו?**
-━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-```yaml
-1. קרא את חוקי השרת
-2. הכנס לערוצים השונים
-3. הכר חברים חדשים
-4. תתחיל להנות מהתכנים!
-```
-''',
+                    title='✅ אומתת בהצלחה!',
+                    description=f'**ברוכים הבאים {interaction.user.mention}!**\n\n'
+                                '```diff\n'
+                                '+ גישה לכל הערוצים הוענקה\n'
+                                '+ אתה חלק מהקהילה עכשיו\n'
+                                '+ תהנה מהשרת!\n'
+                                '```',
                     color=0x2ecc71,
                     timestamp=datetime.utcnow()
                 )
                 success_embed.set_thumbnail(url=interaction.user.display_avatar.url)
-                success_embed.set_footer(
-                    text='Techmix Security • ברוך הבא למשפחה!',
-                    icon_url=LOGO_URL
+                success_embed.add_field(
+                    name='🎯 מה הלאה?',
+                    value='• בדוק את הערוצים\n• הכר חברים חדשים\n• קרא את החוקים',
+                    inline=False
                 )
+                success_embed.set_footer(text='Techmix Security', icon_url=LOGO_URL)
                 
                 await interaction.response.send_message(embed=success_embed, ephemeral=True)
             except:
                 error_embed = discord.Embed(
                     title='❌ שגיאה באימות',
-                    description='''```diff
-- אירעה שגיאה בתהליך האימות
-- נסה שוב או צור קשר עם המנהלים
-```''',
+                    description='אירעה שגיאה בתהליך האימות. צור קשר עם המנהלים.',
                     color=0xe74c3c
                 )
                 await interaction.response.send_message(embed=error_embed, ephemeral=True)
@@ -1267,8 +536,6 @@ async def on_interaction(interaction: discord.Interaction):
         select = discord.ui.Select(
             custom_id='ticket_reason',
             placeholder='🎯 בחר את סוג הפנייה שלך...',
-            min_values=1,
-            max_values=1,
             options=[
                 discord.SelectOption(
                     label='תמיכה טכנית',
@@ -1280,25 +547,19 @@ async def on_interaction(interaction: discord.Interaction):
                     label='רכישת מוצרים',
                     value='buy',
                     emoji='💰',
-                    description='מידע על מוצרים, מחירים ורכישות'
+                    description='מידע על מוצרים ורכישות'
                 ),
                 discord.SelectOption(
-                    label='דיווח על משתמש',
+                    label='דיווח על בעיה',
                     value='report',
                     emoji='⚠️',
-                    description='דיווח על התנהגות לא הולמת'
-                ),
-                discord.SelectOption(
-                    label='הצעות ושיפורים',
-                    value='suggestion',
-                    emoji='💡',
-                    description='רעיונות לשיפור השרת'
+                    description='דיווח על משתמש או בעיה'
                 ),
                 discord.SelectOption(
                     label='אחר',
                     value='other',
                     emoji='❓',
-                    description='נושאים כלליים ושאלות אחרות'
+                    description='נושאים כלליים'
                 )
             ]
         )
@@ -1307,18 +568,8 @@ async def on_interaction(interaction: discord.Interaction):
         
         select_embed = discord.Embed(
             title='🎫 בחר סוג פנייה',
-            description='''
-```css
-╭──────────────────────────────────╮
-│  בחר את הנושא המתאים ביותר      │
-│  לפנייה שלך מהרשימה למטה        │
-╰──────────────────────────────────╯
-```
-
-**הטיקט ייפתח מיד לאחר הבחירה**
-''',
-            color=0x3498db,
-            timestamp=datetime.utcnow()
+            description='```\nבחר את הנושא המתאים ביותר לפנייה שלך\n```',
+            color=0x3498db
         )
         select_embed.set_footer(text='Techmix Support', icon_url=LOGO_URL)
         
@@ -1326,101 +577,46 @@ async def on_interaction(interaction: discord.Interaction):
     
     elif interaction.data['custom_id'] == 'ticket_reason':
         reason = interaction.data['values'][0]
-        reason_data = {
-            'support': {'emoji': '🛠️', 'name': 'תמיכה טכנית', 'color': 0x3498db},
-            'buy': {'emoji': '💰', 'name': 'רכישת מוצרים', 'color': 0x2ecc71},
-            'report': {'emoji': '⚠️', 'name': 'דיווח', 'color': 0xe74c3c},
-            'suggestion': {'emoji': '💡', 'name': 'הצעה', 'color': 0xf39c12},
-            'other': {'emoji': '❓', 'name': 'כללי', 'color': 0x9b59b6}
-        }
-        
-        data = reason_data[reason]
+        reason_emojis = {'support': '🛠️', 'buy': '💰', 'report': '⚠️', 'other': '❓'}
+        reason_names = {'support': 'תמיכה טכנית', 'buy': 'רכישה', 'report': 'דיווח', 'other': 'כללי'}
         
         overwrites = {
             interaction.guild.default_role: discord.PermissionOverwrite(view_channel=False),
-            interaction.user: discord.PermissionOverwrite(
-                view_channel=True,
-                send_messages=True,
-                attach_files=True,
-                embed_links=True,
-                read_message_history=True
-            )
+            interaction.user: discord.PermissionOverwrite(view_channel=True, send_messages=True, attach_files=True, embed_links=True)
         }
         
         channel = await interaction.guild.create_text_channel(
-            name=f'{data["emoji"]}{reason}-{interaction.user.name}',
+            name=f'{reason_emojis[reason]}{reason}-{interaction.user.name}',
             overwrites=overwrites
         )
         
         ticket_embed = discord.Embed(
-            title='',
-            description=f'''
-╔═══════════════════════════════════════╗
-║    🎫 **טיקט נפתח - {data["name"]}**     
-╚═══════════════════════════════════════╝
-
-**שלום {interaction.user.mention}!** 👋
-
-```css
-╭──────────────────────────────────╮
-│  הטיקט שלך נפתח בהצלחה           │
-│  צוות התמיכה יגיב בהקדם האפשרי   │
-│  זמן תגובה ממוצע: < 5 דקות      │
-╰──────────────────────────────────╯
-```
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-''',
-            color=data['color'],
+            title=f'{reason_emojis[reason]} טיקט נפתח - {reason_names[reason]}',
+            description=f'**שלום {interaction.user.mention}!**\n\n'
+                       '```\nהטיקט שלך נפתח בהצלחה\nצוות התמיכה יגיב בהקדם האפשרי\n```\n'
+                       '━━━━━━━━━━━━━━━━━━━━━━',
+            color=0x9b59b6,
             timestamp=datetime.utcnow()
         )
-        
         ticket_embed.set_thumbnail(url=interaction.user.display_avatar.url)
         
         ticket_embed.add_field(
             name='📋 פרטי הפנייה',
-            value=f'''```yaml
-סוג:      {data["name"]}
-נפתח ע"י: {interaction.user.name}
-מזהה:     {interaction.user.id}
-זמן:      {datetime.utcnow().strftime("%H:%M")}
-```''',
+            value=f'**סוג:** {reason_names[reason]}\n**נפתח על ידי:** {interaction.user.mention}\n**זמן:** <t:{int(datetime.utcnow().timestamp())}:R>',
             inline=False
         )
-        
         ticket_embed.add_field(
             name='⏱️ זמן תגובה משוער',
-            value='''```diff
-+ < 5 דקות
-```''',
+            value='```yaml\n< 5 דקות```',
+            inline=True
+        )
+        ticket_embed.add_field(
+            name='🎯 מה לעשות?',
+            value='```\nהסבר את הבעיה שלך בפירוט```',
             inline=True
         )
         
-        ticket_embed.add_field(
-            name='🎯 מה לעשות עכשיו?',
-            value='''```css
-[1] הסבר את הבעיה בפירוט
-[2] צרף צילומי מסך אם יש
-[3] המתן לתגובת הצוות
-```''',
-            inline=True
-        )
-        
-        ticket_embed.add_field(
-            name='📌 חשוב לדעת',
-            value='''```yaml
-• תגובה מהירה ומקצועית
-• שירות 24/7
-• פרטיות מלאה
-• פתרון יעיל
-```''',
-            inline=False
-        )
-        
-        ticket_embed.set_footer(
-            text='Techmix Support System • לסגירת הטיקט לחץ למטה',
-            icon_url=LOGO_URL
-        )
+        ticket_embed.set_footer(text='Techmix Support System • לסגירת הטיקט לחץ על הכפתור למטה', icon_url=LOGO_URL)
         
         close_button = discord.ui.Button(
             label='סגור טיקט',
@@ -1434,27 +630,10 @@ async def on_interaction(interaction: discord.Interaction):
         await channel.send(f'{interaction.user.mention}', embed=ticket_embed, view=view)
         
         confirm_embed = discord.Embed(
-            title='',
-            description=f'''
-╔═══════════════════════════════════════╗
-║    ✅ **הטיקט נוצר בהצלחה!**          ║
-╚═══════════════════════════════════════╝
-
-**הטיקט שלך ממתין לך!**
-
-{channel.mention}
-
-```diff
-+ צוות התמיכה יגיב תוך מספר דקות
-+ הטיקט שלך הוא פרטי ומאובטח
-```
-
-**תודה שפנית אלינו!** 💙
-''',
-            color=0x2ecc71,
-            timestamp=datetime.utcnow()
+            title='✅ הטיקט נוצר בהצלחה!',
+            description=f'הטיקט שלך נפתח בערוץ {channel.mention}\n\nצוות התמיכה יגיב בקרוב!',
+            color=0x2ecc71
         )
-        confirm_embed.set_thumbnail(url=LOGO_URL)
         confirm_embed.set_footer(text='Techmix Support', icon_url=LOGO_URL)
         
         await interaction.response.edit_message(embed=confirm_embed, view=None)
@@ -1464,8 +643,54 @@ async def on_interaction(interaction: discord.Interaction):
         
         if giveaway_id in giveaway_data:
             if interaction.user.id in giveaway_data[giveaway_id]['participants']:
-already_joined = discord.Embed(
-            title='⚠️ כבר רשום!',
-            description=f"""
-```diff
-! המשתמש כבר רשום במערכת
+                already_joined = discord.Embed(
+                    title='⚠️ כבר רשום!',
+                    description='אתה כבר משתתף בהגרלה זו!\n\n🍀 בהצלחה!',
+                    color=0xf39c12
+                )
+                await interaction.response.send_message(embed=already_joined, ephemeral=True)
+            else:
+                giveaway_data[giveaway_id]['participants'].add(interaction.user.id)
+                
+                joined_embed = discord.Embed(
+                    title='✅ נרשמת להגרלה!',
+                    description=f'**מזל טוב {interaction.user.mention}!**\n\n'
+                               f'```diff\n+ נרשמת בהצלחה להגרלה\n+ הפרס: {giveaway_data[giveaway_id]["prize"]}\n```\n\n'
+                               f'🎲 סיכוי לזכייה: **{int(100/len(giveaway_data[giveaway_id]["participants"]))}%**',
+                    color=0x2ecc71,
+                    timestamp=datetime.utcnow()
+                )
+                joined_embed.set_thumbnail(url=LOGO_URL)
+                joined_embed.set_footer(text='Techmix Giveaway • בהצלחה!', icon_url=interaction.user.display_avatar.url)
+                
+                await interaction.response.send_message(embed=joined_embed, ephemeral=True)
+    
+    elif interaction.data['custom_id'] == 'close_ticket':
+        closing_embed = discord.Embed(
+            title='🔒 סוגר טיקט...',
+            description='```\nהטיקט ייסגר בעוד 3 שניות\nתודה שפנית לתמיכה!\n```',
+            color=0xe74c3c,
+            timestamp=datetime.utcnow()
+        )
+        closing_embed.set_footer(text='Techmix Support', icon_url=LOGO_URL)
+        
+        await interaction.response.send_message(embed=closing_embed)
+        await asyncio.sleep(3)
+        
+        try:
+            await interaction.channel.delete()
+        except:
+            pass
+
+if __name__ == '__main__':
+    Thread(target=run_flask).start()
+    
+    token = os.getenv('TOKEN')
+    if not token:
+        print('❌ ERROR: TOKEN environment variable not set!')
+    else:
+        try:
+            bot.run(token)
+        except Exception as e:
+            print(f'❌ DISCORD LOGIN ERROR: {e}')
+            print('--- Check if your TOKEN in Render Environment is correct! ---')
