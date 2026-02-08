@@ -19,9 +19,8 @@ const client = new Client({
 const LOGO_URL = 'https://i.ibb.co/4f4c17fdcb8e46cc004a7fbe0bf12136/4f4c17fdcb8e46cc004a7fbe0bf12136.webp';
 const VERIFY_ROLE_ID = '1460199709053550743'; 
 
-// מאגרי נתונים זמניים
 const invitesCache = new Collection();
-const userInvites = new Map(); 
+const userInvites = new Map(); // { userId: { total: 0, left: 0, fake: 0 } }
 let giveawayParticipants = new Set();
 let lastPrize = "אין פרס";
 
@@ -29,6 +28,7 @@ const commands = [
     { name: 'setup-tickets', description: 'שליחת הודעת פתיחת טיקטים' },
     { name: 'setup-verify', description: 'שליחת הודעת אימות (Verify)' },
     { name: 'invites', description: 'בדיקת כמות ההזמנות שלי' },
+    { name: 'leaderboard', description: 'הצגת מובילי ההזמנות בשרת' },
     {
         name: 'feedback',
         description: 'שלח משוב על השירות',
@@ -44,7 +44,7 @@ const commands = [
             { name: 'prize', description: 'מה הפרס?', type: 3, required: true },
             { name: 'days', description: 'ימים', type: 4, required: true },
             { name: 'hours', description: 'שעות', type: 4, required: true },
-            { name: 'minutes', description: 'דקות', type: 4, required: true }
+            { name: 'minutes', description: 'כמות דקות', type: 4, required: true }
         ]
     },
     { name: 'reroll-giveaway', description: 'בחירת זוכה חדש' }
@@ -54,15 +54,14 @@ client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
     
-    // טעינת הזמנות ראשונית
     for (const [guildId, guild] of client.guilds.cache) {
         const firstInvites = await guild.invites.fetch().catch(() => new Collection());
         invitesCache.set(guildId, new Collection(firstInvites.map(inv => [inv.code, inv.uses])));
     }
-    console.log('✅ Techmix Ultimate System is Live!');
+    console.log('✅ Techmix System Live with Leaderboard!');
 });
 
-// לוגיקה למעקב הזמנות
+// --- לוגיקה למעקב הזמנות ---
 client.on('inviteCreate', (invite) => {
     const guildInvites = invitesCache.get(invite.guild.id);
     if (guildInvites) guildInvites.set(invite.code, invite.uses);
@@ -78,6 +77,8 @@ client.on('guildMemberAdd', async (member) => {
         const inviterId = invite.inviter.id;
         if (!userInvites.has(inviterId)) userInvites.set(inviterId, { total: 0, left: 0, fake: 0 });
         const stats = userInvites.get(inviterId);
+        
+        // הגדרת פייק: חשבון שנוצר לפני פחות מ-24 שעות
         const isFake = (Date.now() - member.user.createdTimestamp) < 24 * 60 * 60 * 1000;
         if (isFake) stats.fake++; else stats.total++;
         userInvites.set(inviterId, stats);
@@ -86,43 +87,54 @@ client.on('guildMemberAdd', async (member) => {
 
 client.on('interactionCreate', async (interaction) => {
     
-    // --- 1. VERIFY ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'setup-verify') {
-        const embed = new EmbedBuilder().setTitle('🔐 Techmix | Verification').setDescription('לחצו למטה כדי להתאמת.').setColor('#4b0082').setImage(LOGO_URL);
-        const btn = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('verify_user').setLabel('Verify Now').setStyle(ButtonStyle.Success).setEmoji('✅'));
-        await interaction.reply({ embeds: [embed], components: [btn] });
-    }
-    if (interaction.isButton() && interaction.customId === 'verify_user') {
-        const role = interaction.guild.roles.cache.get(VERIFY_ROLE_ID);
-        if (role) await interaction.member.roles.add(role).catch(() => {});
-        await interaction.reply({ content: 'אומתת בהצלחה! 🎉', flags: [64] });
+    // --- 1. LEADERBOARD (הפקודה החדשה) ---
+    if (interaction.isChatInputCommand() && interaction.commandName === 'leaderboard') {
+        const sorted = Array.from(userInvites.entries())
+            .map(([id, stats]) => ({ id, real: stats.total }))
+            .sort((a, b) => b.real - a.real)
+            .slice(0, 10);
+
+        if (sorted.length === 0) return interaction.reply({ content: 'עדיין אין נתוני הזמנות בשרת.', flags: [64] });
+
+        const leaderboardList = sorted.map((user, index) => {
+            const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+            return `${medal} <@${user.id}> - **${user.real}** הזמנות`;
+        }).join('\n');
+
+        const lbEmbed = new EmbedBuilder()
+            .setTitle('🏆 Techmix | מובילי ההזמנות')
+            .setDescription(leaderboardList)
+            .setColor('#ffd700') // זהב
+            .setThumbnail(LOGO_URL)
+            .setFooter({ text: 'הטבלה מתבססת על הזמנות אמיתיות בלבד', iconURL: LOGO_URL });
+
+        await interaction.reply({ embeds: [lbEmbed] });
     }
 
-    // --- 2. FEEDBACK (כאן זה נמצא!) ---
+    // --- 2. INVITES ---
+    if (interaction.isChatInputCommand() && interaction.commandName === 'invites') {
+        const stats = userInvites.get(interaction.user.id) || { total: 0, left: 0, fake: 0 };
+        const invEmbed = new EmbedBuilder()
+            .setTitle('📈 Techmix | הסטטיסטיקה שלי')
+            .setColor('#4b0082')
+            .addFields(
+                { name: '✅ הזמנות אמיתיות', value: `${stats.total}`, inline: true },
+                { name: '🤖 חשבונות פייק/חשודים', value: `${stats.fake}`, inline: true }
+            );
+        await interaction.reply({ embeds: [invEmbed] });
+    }
+
+    // --- 3. FEEDBACK ---
     if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
         const stars = interaction.options.getString('stars');
         const comment = interaction.options.getString('comment');
         const fEmbed = new EmbedBuilder()
             .setTitle('🌟 Techmix | Feedback')
             .setColor('#4b0082')
-            .setThumbnail(interaction.user.displayAvatarURL())
             .addFields({ name: 'דירוג:', value: stars, inline: true }, { name: 'ביקורת:', value: comment })
-            .setFooter({ text: `נשלח ע"י ${interaction.user.tag}`, iconURL: LOGO_URL });
+            .setFooter({ text: `נשלח ע"י ${interaction.user.tag}` });
         await interaction.reply({ content: 'תודה על הפידבק!', flags: [64] });
         await interaction.channel.send({ embeds: [fEmbed] });
-    }
-
-    // --- 3. INVITES ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'invites') {
-        const stats = userInvites.get(interaction.user.id) || { total: 0, left: 0, fake: 0 };
-        const invEmbed = new EmbedBuilder()
-            .setTitle('📈 Techmix | Invites Statistics')
-            .setColor('#4b0082')
-            .addFields(
-                { name: '✅ הזמנות אמיתיות', value: `${stats.total}`, inline: true },
-                { name: '🤖 חשבונות פייק', value: `${stats.fake}`, inline: true }
-            );
-        await interaction.reply({ embeds: [invEmbed] });
     }
 
     // --- 4. GIVEAWAY ---
@@ -150,7 +162,18 @@ client.on('interactionCreate', async (interaction) => {
         await interaction.reply({ content: 'נרשמת! בהצלחה.', flags: [64] });
     }
 
-    // --- 5. TICKETS ---
+    // --- 5. VERIFY & TICKETS ---
+    if (interaction.isChatInputCommand() && interaction.commandName === 'setup-verify') {
+        const embed = new EmbedBuilder().setTitle('🔐 Techmix | Verification').setDescription('לחצו למטה להתאמת.').setColor('#4b0082');
+        const btn = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('verify_user').setLabel('Verify Now').setStyle(ButtonStyle.Success));
+        await interaction.reply({ embeds: [embed], components: [btn] });
+    }
+    if (interaction.isButton() && interaction.customId === 'verify_user') {
+        const role = interaction.guild.roles.cache.get(VERIFY_ROLE_ID);
+        if (role) await interaction.member.roles.add(role).catch(() => {});
+        await interaction.reply({ content: 'אומתת! 🎉', flags: [64] });
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'setup-tickets') {
         const tEmbed = new EmbedBuilder().setTitle('🔮 Techmix Support').setDescription('פתח טיקט לעזרה.').setColor('#4b0082');
         const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('start_ticket').setLabel('פתח פנייה').setStyle(ButtonStyle.Primary));
@@ -158,22 +181,5 @@ client.on('interactionCreate', async (interaction) => {
     }
     if (interaction.isButton() && interaction.customId === 'start_ticket') {
         const channel = await interaction.guild.channels.create({ name: `ticket-${interaction.user.username}`, type: ChannelType.GuildText, permissionOverwrites: [{ id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }] });
-        await interaction.reply({ content: `הטיקט נוצר: <#${channel.id}>`, flags: [64] });
         const close = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור').setStyle(ButtonStyle.Danger));
-        await channel.send({ content: 'צוות Techmix יתפנה אליך בקרוב.', components: [close] });
-    }
-    if (interaction.isButton() && interaction.customId === 'close_ticket') {
-        await interaction.reply('סוגר ערוץ...');
-        setTimeout(() => interaction.channel.delete().catch(() => {}), 2000);
-    }
-
-    async function announce(channel, prize, originalMsg = null) {
-        const p = Array.from(giveawayParticipants);
-        if (p.length === 0) return channel.send('אין משתתפים.');
-        const w = p[Math.floor(Math.random() * p.length)];
-        if (originalMsg) await originalMsg.edit({ components: [] }).catch(() => {});
-        channel.send({ content: `מזל טוב <@${w}>! זכית ב-**${prize}**` });
-    }
-});
-
-client.login(process.env.TOKEN);
+        await channel.send({ content: 'פנייתך נפתחה.', components: [close] });
