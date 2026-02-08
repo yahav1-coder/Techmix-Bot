@@ -67,7 +67,7 @@ client.on('interactionCreate', async (interaction) => {
     }
 
     if (interaction.isButton() && interaction.customId === 'verify_user') {
-        const role = interaction.guild.roles.cache.get(VERIFY_ROLE_ID);
+        const role = interaction.guild.roles.cache.get(1460199709053550743);
         if (!role) return interaction.reply({ content: 'שגיאה: הרול לא נמצא!', ephemeral: true });
         try {
             await interaction.member.roles.add(role);
@@ -154,3 +154,4 @@ client.on('interactionCreate', async (interaction) => {
 });
 
 client.login(process.env.TOKEN);
+
