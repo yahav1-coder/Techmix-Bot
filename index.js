@@ -1,8 +1,8 @@
-const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, REST, Routes, ApplicationCommandOptionType, StringSelectMenuBuilder, Collection } = require('discord.js');
+const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, REST, Routes, StringSelectMenuBuilder, Collection } = require('discord.js');
 const express = require('express');
 
 const app = express();
-app.get('/', (req, res) => res.send('Techmix System is Online! 🚀'));
+app.get('/', (req, res) => res.send('Techmix is Online! 🚀'));
 app.listen(process.env.PORT || 3000);
 
 const client = new Client({ 
@@ -15,11 +15,8 @@ const client = new Client({
     ] 
 });
 
-// --- הגדרות Techmix ---
 const LOGO_URL = 'https://i.ibb.co/4f4c17fdcb8e46cc004a7fbe0bf12136/4f4c17fdcb8e46cc004a7fbe0bf12136.webp';
 const VERIFY_ROLE_ID = '1460199709053550743'; 
-
-const invitesCache = new Collection();
 const userInvites = new Map();
 let giveawayParticipants = new Set();
 
@@ -40,61 +37,32 @@ const commands = [
         name: 'start-giveaway',
         description: 'התחלת הגרלה',
         options: [
-            { name: 'prize', description: 'מה הפרס?', type: 3, required: true },
-            { name: 'days', description: 'ימים', type: 4, required: true },
-            { name: 'hours', description: 'שעות', type: 4, required: true },
-            { name: 'minutes', description: 'דקות', type: 4, required: true }
+            { name: 'prize', description: 'פרס', type: 3, required: true },
+            { name: 'minutes', description: 'זמן בדקות', type: 4, required: true }
         ]
     }
 ];
 
 client.once('ready', async () => {
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-    try {
-        await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
-        for (const [guildId, guild] of client.guilds.cache) {
-            const firstInvites = await guild.invites.fetch().catch(() => new Collection());
-            invitesCache.set(guildId, new Collection(firstInvites.map(inv => [inv.code, inv.uses])));
-        }
-        console.log('✅ Techmix Ultimate System is Live!');
-    } catch (e) { console.error(e); }
-});
-
-// --- לוגיקת הזמנות ---
-client.on('inviteCreate', (invite) => {
-    const guildInvites = invitesCache.get(invite.guild.id);
-    if (guildInvites) guildInvites.set(invite.code, invite.uses);
-});
-
-client.on('guildMemberAdd', async (member) => {
-    const newInvites = await member.guild.invites.fetch().catch(() => new Collection());
-    const oldInvites = invitesCache.get(member.guild.id);
-    const invite = newInvites.find(i => i.uses > (oldInvites.get(i.code) || 0));
-    if (invite) {
-        oldInvites.set(invite.code, invite.uses);
-        const inviterId = invite.inviter.id;
-        if (!userInvites.has(inviterId)) userInvites.set(inviterId, { total: 0, fake: 0 });
-        const stats = userInvites.get(inviterId);
-        const isFake = (Date.now() - member.user.createdTimestamp) < 24 * 60 * 60 * 1000;
-        if (isFake) stats.fake++; else stats.total++;
-    }
+    await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
+    console.log('✅ Techmix Ultimate System is Live!');
 });
 
 client.on('interactionCreate', async (interaction) => {
-    
-    // --- VERIFY (לפי image_c3d442.png) ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'setup-verify') {
+    if (!interaction.isChatInputCommand() && !interaction.isButton() && !interaction.isStringSelectMenu()) return;
+
+    // --- VERIFY (עיצוב מדויק) ---
+    if (interaction.commandName === 'setup-verify') {
         const embed = new EmbedBuilder()
             .setTitle('🔐 Techmix | Verification')
             .setDescription('ברוכים הבאים! כדי לקבל גישה לשרת, אנא לחצו על הכפתור למטה.\n\n**Techmix Security**')
             .setColor('#4b0082');
-        const btn = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('verify_user').setLabel('Verify Now').setStyle(ButtonStyle.Success).setEmoji('✅')
-        );
+        const btn = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('verify_user').setLabel('Verify Now').setStyle(ButtonStyle.Success).setEmoji('✅'));
         await interaction.reply({ embeds: [embed], components: [btn] });
     }
 
-    if (interaction.isButton() && interaction.customId === 'verify_user') {
+    if (interaction.customId === 'verify_user') {
         const role = interaction.guild.roles.cache.get(VERIFY_ROLE_ID);
         if (role) {
             await interaction.member.roles.add(role).catch(() => {});
@@ -102,24 +70,21 @@ client.on('interactionCreate', async (interaction) => {
         }
     }
 
-    // --- TICKETS (לפי image_c3d349.png) ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'setup-tickets') {
+    // --- TICKETS (העיצוב ה"חתיך") ---
+    if (interaction.commandName === 'setup-tickets') {
         const ticketEmbed = new EmbedBuilder()
             .setTitle('🔮 מרכז התמיכה של Techmix')
-            .setDescription('זקוקים לעזרה או מעוניינים ברכישה? אתם במקום הנכון!\n\nלחצו על הכפתור למטה כדי לפתוח פנייה אישית מול צוות הניהול.\n\n**🔐 ביטחון** **⭐ שירות מהיר**\nטיקט פרטי ומאובטח          מענה אנושי תוך זמן קצר\n\n**Techmix System • חווית שירות ברמה אחרת**')
+            .setDescription('זקוקים לעזרה או מעוניינים ברכישה? אתם במקום הנכון!\n\nלחצו על הכפתור למטה כדי לפתוח פנייה אישית מול צוות הניהול.\n\n**🔐 ביטחון** **⭐ שירות מהיר**\nטיקט פרטי ומאובטח          מענה אנושי תוך זמן קצר\n\n**חווית שירות ברמה אחרת • Techmix System**')
             .setColor('#4b0082');
-        
-        const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('start_ticket').setLabel('פתח פנייה חדשה').setStyle(ButtonStyle.Primary).setEmoji('📩')
-        );
+        const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('start_ticket').setLabel('פתח פנייה חדשה').setStyle(ButtonStyle.Primary).setEmoji('📩'));
         await interaction.reply({ embeds: [ticketEmbed], components: [row] });
     }
 
-    if (interaction.isButton() && interaction.customId === 'start_ticket') {
+    if (interaction.customId === 'start_ticket') {
         const menu = new ActionRowBuilder().addComponents(
             new StringSelectMenuBuilder().setCustomId('ticket_reason').setPlaceholder('בחר נושא פנייה...').addOptions([
-                { label: 'תמיכה טכנית', value: 'support', emoji: '🛠️', description: 'עזרה טכנית או שאלות כלליות' },
-                { label: 'רכישת מוצרים', value: 'buy', emoji: '💰', description: 'מעוניין לקנות מוצר מהחנות' }
+                { label: 'תמיכה טכנית', value: 'support', emoji: '🛠️' },
+                { label: 'רכישת מוצרים', value: 'buy', emoji: '💰' }
             ])
         );
         await interaction.reply({ content: 'נא לבחור סיבת פנייה:', components: [menu], flags: [64] });
@@ -129,75 +94,57 @@ client.on('interactionCreate', async (interaction) => {
         const channel = await interaction.guild.channels.create({
             name: `${interaction.values[0]}-${interaction.user.username}`,
             type: ChannelType.GuildText,
-            permissionOverwrites: [
-                { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }
-            ]
+            permissionOverwrites: [{ id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] }, { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }]
         });
         const closeBtn = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('close_ticket').setLabel('סגור פנייה').setStyle(ButtonStyle.Danger).setEmoji('🔒'));
-        await channel.send({ content: `<@${interaction.user.id}> פתחת פנייה בנושא **${interaction.values[0]}**. צוות Techmix יתפנה אליך בהקדם.`, components: [closeBtn] });
+        await channel.send({ content: `<@${interaction.user.id}> הטיקט נפתח! צוות Techmix יתפנה אליך בהקדם.`, components: [closeBtn] });
         await interaction.update({ content: `הטיקט נוצר: <#${channel.id}>`, components: [], flags: [64] });
     }
 
-    // --- LEADERBOARD ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'leaderboard') {
+    // --- LEADERBOARD & INVITES ---
+    if (interaction.commandName === 'leaderboard') {
         const sorted = Array.from(userInvites.entries()).map(([id, stats]) => ({ id, real: stats.total })).sort((a, b) => b.real - a.real).slice(0, 10);
-        if (sorted.length === 0) return interaction.reply({ content: 'אין נתונים עדיין.', flags: [64] });
-        const lbList = sorted.map((u, i) => `${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} <@${u.id}> - **${u.real}**`).join('\n');
-        const lbEmbed = new EmbedBuilder().setTitle('🏆 מובילי ההזמנות | Techmix').setDescription(lbList).setColor('#ffd700');
-        await interaction.reply({ embeds: [lbEmbed] });
+        const list = sorted.map((u, i) => `${i+1}. <@${u.id}> - **${u.real}** הזמנות`).join('\n') || 'אין נתונים';
+        await interaction.reply({ embeds: [new EmbedBuilder().setTitle('🏆 מובילים | Techmix').setDescription(list).setColor('#ffd700')] });
     }
 
-    // --- INVITES ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'invites') {
+    if (interaction.commandName === 'invites') {
         const stats = userInvites.get(interaction.user.id) || { total: 0, fake: 0 };
-        const invEmbed = new EmbedBuilder().setTitle('📈 הסטטיסטיקה שלי').setColor('#4b0082').addFields({ name: '✅ אמיתי', value: `${stats.total}`, inline: true }, { name: '🤖 פייק', value: `${stats.fake}`, inline: true });
-        await interaction.reply({ embeds: [invEmbed] });
+        await interaction.reply({ content: `📊 **הסטטיסטיקה שלך:**\n✅ אמיתי: ${stats.total}\n🤖 פייק: ${stats.fake}`, flags: [64] });
     }
 
     // --- FEEDBACK ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'feedback') {
+    if (interaction.commandName === 'feedback') {
         const stars = interaction.options.getString('stars');
         const comment = interaction.options.getString('comment');
-        const fEmbed = new EmbedBuilder().setTitle('🌟 Feedback').setColor('#4b0082').addFields({ name: 'דירוג', value: stars, inline: true }, { name: 'ביקורת', value: comment }).setFooter({ text: `מאת: ${interaction.user.tag}` });
+        const fEmbed = new EmbedBuilder().setTitle('🌟 משוב חדש').addFields({ name: 'דירוג', value: stars }, { name: 'תגובה', value: comment }).setColor('#4b0082').setFooter({ text: `נשלח ע"י ${interaction.user.tag}` });
         await interaction.reply({ content: 'תודה!', flags: [64] });
         await interaction.channel.send({ embeds: [fEmbed] });
     }
 
     // --- GIVEAWAY ---
-    if (interaction.isChatInputCommand() && interaction.commandName === 'start-giveaway') {
+    if (interaction.commandName === 'start-giveaway') {
         const prize = interaction.options.getString('prize');
-        const totalMs = (interaction.options.getInteger('days') * 86400000) + (interaction.options.getInteger('hours') * 3600000) + (interaction.options.getInteger('minutes') * 60000);
-        const endTs = Math.floor((Date.now() + totalMs) / 1000);
+        const mins = interaction.options.getInteger('minutes');
+        const endTs = Math.floor((Date.now() + mins * 60000) / 1000);
         giveawayParticipants.clear();
-
-        const gEmbed = new EmbedBuilder().setTitle('🎁 הגרלה | Techmix').setDescription(`פרס: **${prize}**\nסיום: <t:${endTs}:R>\nמשתתפים: **0**`).setColor('#4b0082');
-        const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('join_giveaway').setLabel('הצטרף').setStyle(ButtonStyle.Primary).setEmoji('🎉'));
+        const gEmbed = new EmbedBuilder().setTitle('🎁 הגרלה חדשה!').setDescription(`פרס: **${prize}**\nמסתיים: <t:${endTs}:R>\nמשתתפים: **0**`).setColor('#4b0082');
+        const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('join_g').setLabel('הצטרף').setStyle(ButtonStyle.Primary).setEmoji('🎉'));
         const msg = await interaction.reply({ embeds: [gEmbed], components: [row], fetchReply: true });
-
-        const int = setInterval(() => {
-            const up = EmbedBuilder.from(gEmbed).setDescription(`פרס: **${prize}**\nסיום: <t:${endTs}:R>\nמשתתפים: **${giveawayParticipants.size}**`);
-            msg.edit({ embeds: [up] }).catch(() => clearInterval(int));
-        }, 10000);
-
-        setTimeout(() => { clearInterval(int); announce(interaction.channel, prize, msg); }, totalMs);
+        
+        setTimeout(async () => {
+            const winner = Array.from(giveawayParticipants)[Math.floor(Math.random() * giveawayParticipants.size)];
+            await msg.edit({ components: [] });
+            interaction.channel.send(winner ? `🎊 מזל טוב <@${winner}>! זכית ב-**${prize}**!` : 'לא היו משתתפים בהגרלה.');
+        }, mins * 60000);
     }
 
-    if (interaction.isButton() && interaction.customId === 'join_giveaway') {
-        if (giveawayParticipants.has(interaction.user.id)) return interaction.reply({ content: 'כבר נרשמת!', flags: [64] });
+    if (interaction.customId === 'join_g') {
         giveawayParticipants.add(interaction.user.id);
-        await interaction.reply({ content: 'נרשמת! בהצלחה.', flags: [64] });
+        await interaction.reply({ content: 'נרשמת!', flags: [64] });
     }
 
-    async function announce(channel, prize, originalMsg = null) {
-        const p = Array.from(giveawayParticipants);
-        if (p.length === 0) return channel.send('אין משתתפים להגרלה.');
-        const winner = p[Math.floor(Math.random() * p.length)];
-        if (originalMsg) await originalMsg.edit({ components: [] }).catch(() => {});
-        channel.send({ content: `🎊 מזל טוב <@${winner}>! זכית ב-**${prize}**` });
-    }
-
-    if (interaction.isButton() && interaction.customId === 'close_ticket') {
+    if (interaction.customId === 'close_ticket') {
         await interaction.reply('סוגר ערוץ...');
         setTimeout(() => interaction.channel.delete().catch(() => {}), 2000);
     }
