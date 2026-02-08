@@ -1,17 +1,35 @@
-const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, REST, Routes, StringSelectMenuBuilder, Collection } = require('discord.js');
+const { 
+    Client, 
+    GatewayIntentBits, 
+    EmbedBuilder, 
+    ActionRowBuilder, 
+    ButtonBuilder, 
+    ButtonStyle, 
+    ChannelType, 
+    PermissionFlagsBits, 
+    REST, 
+    Routes, 
+    StringSelectMenuBuilder, 
+    Collection 
+} = require('discord.js');
 const express = require('express');
 
+// --- שרת WEB למניעת שינה ב-Render ---
 const app = express();
 app.get('/', (req, res) => res.send('Techmix is Online! 🚀'));
-app.listen(process.env.PORT || 3000);
+app.listen(process.env.PORT || 3000, () => {
+    console.log('🌐 Web Server is running on port ' + (process.env.PORT || 3000));
+});
 
+// --- הגדרת הבוט עם ה-Intents הנכונים ---
 const client = new Client({ 
     intents: [
         GatewayIntentBits.Guilds, 
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.MessageContent,
-        GatewayIntentBits.GuildInvites 
+        GatewayIntentBits.GuildInvites,
+        GatewayIntentBits.GuildPresences
     ] 
 });
 
@@ -43,16 +61,22 @@ const commands = [
     }
 ];
 
+// --- אירוע עלייה לאוויר ורישום פקודות ---
 client.once('ready', async () => {
-    const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-    await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
-    console.log('✅ Techmix Ultimate System is Live!');
+    try {
+        console.log(`🤖 Logged in as ${client.user.tag}`);
+        const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
+        await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
+        console.log('✅ Techmix Ultimate System is Live and Commands Loaded!');
+    } catch (error) {
+        console.error('❌ Error during startup:', error);
+    }
 });
 
 client.on('interactionCreate', async (interaction) => {
     if (!interaction.isChatInputCommand() && !interaction.isButton() && !interaction.isStringSelectMenu()) return;
 
-    // --- VERIFY (עיצוב מדויק) ---
+    // --- VERIFY ---
     if (interaction.commandName === 'setup-verify') {
         const embed = new EmbedBuilder()
             .setTitle('🔐 Techmix | Verification')
@@ -70,7 +94,7 @@ client.on('interactionCreate', async (interaction) => {
         }
     }
 
-    // --- TICKETS (העיצוב ה"חתיך") ---
+    // --- TICKETS ---
     if (interaction.commandName === 'setup-tickets') {
         const ticketEmbed = new EmbedBuilder()
             .setTitle('🔮 מרכז התמיכה של Techmix')
@@ -150,4 +174,9 @@ client.on('interactionCreate', async (interaction) => {
     }
 });
 
-client.login(process.env.TOKEN);
+// --- התחברות לדיסקורד עם טיפול בשגיאות ---
+client.login(process.env.TOKEN).catch(err => {
+    console.error('❌ FAILED TO LOGIN TO DISCORD:');
+    console.error(err.message);
+    console.log('--- Check if your TOKEN in Render Environment is correct! ---');
+});
