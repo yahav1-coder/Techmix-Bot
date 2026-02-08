@@ -14,13 +14,6 @@ const {
 } = require('discord.js');
 const express = require('express');
 
-// --- שרת WEB למניעת שינה ב-Render ---
-const app = express();
-app.get('/', (req, res) => res.send('Techmix is Online! 🚀'));
-app.listen(process.env.PORT || 3000, () => {
-    console.log('🌐 Web Server is running on port ' + (process.env.PORT || 3000));
-});
-
 // --- הגדרת הבוט עם ה-Intents הנכונים ---
 const client = new Client({ 
     intents: [
@@ -174,9 +167,16 @@ client.on('interactionCreate', async (interaction) => {
     }
 });
 
-// --- התחברות לדיסקורד עם טיפול בשגיאות ---
-client.login(process.env.TOKEN).catch(err => {
-    console.error('❌ FAILED TO LOGIN TO DISCORD:');
-    console.error(err.message);
-    console.log('--- Check if your TOKEN in Render Environment is correct! ---');
+// --- שרת WEB והתחברות לדיסקורד ---
+const app = express();
+app.get('/', (req, res) => res.send('Techmix is Online! 🚀'));
+
+app.listen(process.env.PORT || 3000, () => {
+    console.log('🌐 Web Server is running, attempting to login to Discord...');
+    
+    // התחברות לדיסקורד רק אחרי שהשרת עלה
+    client.login(process.env.TOKEN).catch(err => {
+        console.error('❌ DISCORD LOGIN ERROR:', err.message);
+        console.log('--- Check if your TOKEN in Render Environment is correct! ---');
+    });
 });
