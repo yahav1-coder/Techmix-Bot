@@ -1464,10 +1464,8 @@ async def on_interaction(interaction: discord.Interaction):
         
         if giveaway_id in giveaway_data:
             if interaction.user.id in giveaway_data[giveaway_id]['participants']:
-                already_joined = discord.Embed(
-                    title='⚠️ כבר רשום!',
-# תשתמש בגרש רגיל (") שלוש פעמים במקום גרש נטוי ('), זה ימנע את הבלבול
-description=f"""
+already_joined = discord.Embed(
+            title='⚠️ כבר רשום!',
+            description=f"""
 ```diff
-! א
-"""
+! המשתמש כבר רשום במערכת
